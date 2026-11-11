@@ -8,17 +8,43 @@ import { StatusPieChart } from '@/components/StatusPieChart';
 import { ModuleRiskChart } from '@/components/ModuleRiskChart';
 import { ReadinessTable } from '@/components/ReadinessTable';
 import { ModuleDetailModal } from '@/components/ModuleDetailModal';
+import { TrimsRequestModal } from '@/components/TrimsRequestModal';
+import { TrimsPortalModal } from '@/components/TrimsPortalModal';
 import { evaluateReadiness } from '@/lib/matcherEngine';
 import { getActiveDataset } from '@/lib/supabase';
 import { INITIAL_DATASET } from '@/lib/sampleData';
-import { AppDataset, ReadinessStatus, ModuleSummary } from '@/lib/types';
-import { RefreshCw, Layers } from 'lucide-react';
+import { AppDataset, ReadinessStatus, ModuleSummary, MatchedReadinessItem } from '@/lib/types';
+import { RefreshCw, Layers, PackageCheck, Plus, Lock, ArrowRight } from 'lucide-react';
 
 export default function DashboardPage() {
   const [dataset, setDataset] = useState<AppDataset>(INITIAL_DATASET);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<ReadinessStatus | 'ALL'>('ALL');
   const [selectedModuleName, setSelectedModuleName] = useState<string | null>(null);
+
+  // Trims Request & Sourcing Portal State
+  const [isPortalOpen, setIsPortalOpen] = useState<boolean>(false);
+  const [isRequestModalOpen, setIsRequestModalOpen] = useState<boolean>(false);
+  const [selectedRequestItem, setSelectedRequestItem] = useState<MatchedReadinessItem | undefined>(undefined);
+  const [pendingRequestsCount, setPendingRequestsCount] = useState<number>(0);
+
+  // Fetch pending requests count
+  const refreshRequestsCount = useCallback(async () => {
+    try {
+      const res = await fetch('/api/trims-requests');
+      const data = await res.json();
+      if (res.ok && data.requests) {
+        const pending = data.requests.filter((r: any) => r.status === 'PENDING').length;
+        setPendingRequestsCount(pending);
+      }
+    } catch (e) {
+      // Ignore background counter errors
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshRequestsCount();
+  }, [refreshRequestsCount]);
 
   // Load dataset
   const loadData = useCallback(async () => {
@@ -64,6 +90,11 @@ export default function DashboardPage() {
     } else {
       setSelectedStatusFilter('AT_RISK');
     }
+  };
+
+  const handleOpenRequestModal = (item?: MatchedReadinessItem) => {
+    setSelectedRequestItem(item);
+    setIsRequestModalOpen(true);
   };
 
   return (
@@ -112,6 +143,53 @@ export default function DashboardPage() {
           onSelectStatus={setSelectedStatusFilter}
         />
 
+        {/* Sourcing & RMW Trims Allocation Banner (Above Analytics Charts) */}
+        <div className="rounded-3xl border border-navy-700/80 bg-gradient-to-r from-navy-850 via-navy-900 to-navy-850 p-4 sm:p-5 shadow-xl shadow-navy-950/40 backdrop-blur-md flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center space-x-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-500 to-blue-600 border border-blue-400/30 flex items-center justify-center text-white shadow-lg shadow-blue-500/20 shrink-0">
+              <PackageCheck className="w-6 h-6 text-cyan-200" />
+            </div>
+            <div>
+              <div className="flex items-center space-x-2">
+                <h2 className="text-sm sm:text-base font-extrabold text-white tracking-tight">
+                  Sourcing & Raw Material Handlers (RMW) Portal
+                </h2>
+                {pendingRequestsCount > 0 ? (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse">
+                    {pendingRequestsCount} Pending
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+                    Synced
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Floor Team Leader Trims Requests, Stock Allocation Deductions & Auto-Sync to Floor Readiness
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center space-x-2.5 shrink-0 self-start md:self-auto">
+            <button
+              onClick={() => handleOpenRequestModal()}
+              className="inline-flex items-center space-x-1.5 px-3.5 py-2.5 rounded-xl bg-navy-950 hover:bg-navy-800 text-slate-200 border border-navy-700 text-xs font-bold transition-all hover:text-white"
+            >
+              <Plus className="w-3.5 h-3.5 text-cyan-400" />
+              <span>New TL Request</span>
+            </button>
+
+            <button
+              onClick={() => setIsPortalOpen(true)}
+              className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold text-xs shadow-lg shadow-cyan-500/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
+            >
+              <Lock className="w-3.5 h-3.5 text-cyan-100" />
+              <span>Open Handlers Portal</span>
+              <ArrowRight className="w-3.5 h-3.5 text-cyan-200" />
+            </button>
+          </div>
+        </div>
+
         {/* 3. Analytics Charts Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <StatusPieChart metrics={metrics} />
@@ -127,6 +205,7 @@ export default function DashboardPage() {
           selectedStatusFilter={selectedStatusFilter}
           onStatusFilterChange={setSelectedStatusFilter}
           onSelectModule={setSelectedModuleName}
+          onRequestTrims={handleOpenRequestModal}
         />
       </main>
 
@@ -134,6 +213,32 @@ export default function DashboardPage() {
       <ModuleDetailModal
         moduleSummary={activeModuleSummary}
         onClose={() => setSelectedModuleName(null)}
+      />
+
+      {/* Team Leader Trims Request Modal */}
+      <TrimsRequestModal
+        isOpen={isRequestModalOpen}
+        onClose={() => setIsRequestModalOpen(false)}
+        initialSoLi={selectedRequestItem?.so_li}
+        initialModule={selectedRequestItem?.module}
+        availableItems={items}
+        onSuccess={() => {
+          refreshRequestsCount();
+        }}
+      />
+
+      {/* Sourcing & RMW Handlers Portal Modal */}
+      <TrimsPortalModal
+        isOpen={isPortalOpen}
+        onClose={() => setIsPortalOpen(false)}
+        availableItems={items}
+        onOpenNewRequest={() => {
+          setIsRequestModalOpen(true);
+        }}
+        onReadinessUpdated={() => {
+          loadData();
+          refreshRequestsCount();
+        }}
       />
 
       {/* Floor Footer */}

@@ -17,6 +17,7 @@ import {
   XCircle,
   HelpCircle,
   Loader2,
+  Package,
 } from 'lucide-react';
 import { MatchedReadinessItem, ReadinessStatus } from '@/lib/types';
 import { formatNumber, formatDate, getStatusConfig } from '@/lib/utils';
@@ -26,6 +27,7 @@ interface ReadinessTableProps {
   selectedStatusFilter: ReadinessStatus | 'ALL';
   onStatusFilterChange: (status: ReadinessStatus | 'ALL') => void;
   onSelectModule: (moduleName: string) => void;
+  onRequestTrims?: (item?: MatchedReadinessItem) => void;
 }
 
 type SortField = 'date' | 'module' | 'status' | 'qty' | 'soli';
@@ -36,6 +38,7 @@ export function ReadinessTable({
   selectedStatusFilter,
   onStatusFilterChange,
   onSelectModule,
+  onRequestTrims,
 }: ReadinessTableProps) {
   // Search & Filter state
   const [searchInput, setSearchInput] = useState('');
@@ -323,6 +326,18 @@ export function ReadinessTable({
               <option value="OVERDUE">Overdue / Today</option>
             </select>
 
+            {/* Request Trims Button */}
+            {onRequestTrims && (
+              <button
+                onClick={() => onRequestTrims()}
+                className="no-print inline-flex items-center space-x-1.5 px-3.5 py-2 bg-gradient-to-r from-cyan-600/30 to-blue-600/30 hover:from-cyan-600/40 hover:to-blue-600/40 text-cyan-200 border border-cyan-500/50 rounded-xl font-bold transition-all shadow-sm shadow-cyan-500/10"
+                title="Create a new trims allocation request"
+              >
+                <Package className="w-3.5 h-3.5 text-cyan-300" />
+                <span>Request Trims</span>
+              </button>
+            )}
+
             {/* Export Button */}
             <button
               onClick={exportToCSV}
@@ -538,13 +553,25 @@ export function ReadinessTable({
 
                     {/* Action */}
                     <td className="py-3.5 px-4 text-right whitespace-nowrap no-print">
-                      <button
-                        onClick={() => onSelectModule(item.module)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-navy-800 transition-colors"
-                        title="View module summary & pie charts"
-                      >
-                        <ExternalLink className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center justify-end space-x-1.5">
+                        {onRequestTrims && (
+                          <button
+                            onClick={() => onRequestTrims(item)}
+                            className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-cyan-950 hover:bg-cyan-900 text-cyan-300 border border-cyan-500/40 hover:border-cyan-400 transition-colors shadow-xs"
+                            title={`Request Trims for ${item.so_li} (${item.module})`}
+                          >
+                            <Package className="w-3 h-3 text-cyan-400" />
+                            <span>Req Trims</span>
+                          </button>
+                        )}
+                        <button
+                          onClick={() => onSelectModule(item.module)}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-navy-800 transition-colors"
+                          title="View module summary & pie charts"
+                        >
+                          <ExternalLink className="w-4 h-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );

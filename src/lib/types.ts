@@ -136,3 +136,21 @@ export interface AppDataset {
     lastUpdated?: string;
   };
 }
+
+export type TrimsRequestStatus = 'PENDING' | 'READY_FOR_ISSUE' | 'ISSUED' | 'CANCELLED';
+
+export interface TrimsRequestRecord {
+  id: number;
+  module: string;
+  so_li: string;
+  customer?: string;
+  style?: string;
+  requestedQty: number;
+  issuedQty: number;
+  leaderName: string;
+  trimsVariety: string;
+  status: TrimsRequestStatus;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
