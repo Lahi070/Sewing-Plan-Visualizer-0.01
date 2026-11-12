@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { X, Send, Package, AlertCircle, CheckCircle2, User, Hash, Layers, FileText } from 'lucide-react';
-import { MatchedReadinessItem, TrimsRequestRecord } from '@/lib/types';
+import { X, Send, Package, AlertCircle, CheckCircle2, CheckSquare, Square, Layers, Sparkles } from 'lucide-react';
+import { MatchedReadinessItem, TrimsRequestRecord, TrimsMaterialRecord } from '@/lib/types';
 
 interface TrimsRequestModalProps {
   isOpen: boolean;
@@ -10,20 +10,9 @@ interface TrimsRequestModalProps {
   initialSoLi?: string;
   initialModule?: string;
   availableItems?: MatchedReadinessItem[];
+  trimsMaterials?: TrimsMaterialRecord[];
   onSuccess?: (newReq: TrimsRequestRecord) => void;
 }
-
-const COMMON_TRIMS_VARIETIES = [
-  'Complete Package (All Trims)',
-  'Thread / Sewing Yarn',
-  'Elastic & Tapes',
-  'Buttons & Rivets',
-  'Zippers & Pullers',
-  'Labels, Tags & Stickers',
-  'Poly Bags & Packaging',
-  'Interlining / Pocketing',
-  'Other / Custom Trims',
-];
 
 export function TrimsRequestModal({
   isOpen,
@@ -31,13 +20,15 @@ export function TrimsRequestModal({
   initialSoLi = '',
   initialModule = '',
   availableItems = [],
+  trimsMaterials = [],
   onSuccess,
 }: TrimsRequestModalProps) {
   const [selectedModule, setSelectedModule] = useState(initialModule);
   const [soLiInput, setSoLiInput] = useState(initialSoLi);
   const [neededQty, setNeededQty] = useState<number | ''>('');
   const [leaderName, setLeaderName] = useState('');
-  const [trimsVariety, setTrimsVariety] = useState('Complete Package (All Trims)');
+  const [selectedMaterials, setSelectedMaterials] = useState<string[]>([]);
+  const [customItem, setCustomItem] = useState('');
   const [notes, setNotes] = useState('');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -49,6 +40,8 @@ export function TrimsRequestModal({
     if (isOpen) {
       setSelectedModule(initialModule || (availableItems[0]?.module ?? 'M01'));
       setSoLiInput(initialSoLi);
+      setSelectedMaterials([]);
+      setCustomItem('');
       setErrorMsg('');
       setSuccessMsg('');
 
@@ -79,8 +72,34 @@ export function TrimsRequestModal({
     return availableItems.find(i => i.so_li === soLiInput);
   }, [availableItems, soLiInput]);
 
+  // Dynamically find SAP materials for the selected SO_LI
+  const availableMaterials = useMemo(() => {
+    if (!soLiInput || !trimsMaterials || trimsMaterials.length === 0) return [];
+    const target = soLiInput.trim().toLowerCase();
+    const targetClean = target.replace(/^0+/, '');
+    return trimsMaterials.filter((m) => {
+      const mSoli = m.so_li.trim().toLowerCase();
+      return mSoli === target || mSoli.replace(/^0+/, '') === targetClean;
+    });
+  }, [soLiInput, trimsMaterials]);
+
+  const toggleMaterial = (matLabel: string) => {
+    setSelectedMaterials((prev) =>
+      prev.includes(matLabel) ? prev.filter((m) => m !== matLabel) : [...prev, matLabel]
+    );
+  };
+
+  const handleSelectAllMaterials = () => {
+    if (selectedMaterials.length === availableMaterials.length) {
+      setSelectedMaterials([]);
+    } else {
+      setSelectedMaterials(availableMaterials.map((m) => `[${m.material}] - ${m.description}`));
+    }
+  };
+
   const handleSelectSoLi = (soli: string) => {
     setSoLiInput(soli);
+    setSelectedMaterials([]);
     const item = availableItems.find(i => i.so_li === soli);
     if (item) {
       setSelectedModule(item.module);
@@ -109,6 +128,18 @@ export function TrimsRequestModal({
       setErrorMsg('Please enter Team Leader name.');
       return;
     }
+
+    const finalItems = [
+      ...selectedMaterials,
+      ...(customItem.trim() ? [customItem.trim()] : []),
+    ];
+
+    if (finalItems.length === 0) {
+      setErrorMsg('Please select at least one Material Code or enter the trim item.');
+      return;
+    }
+
+    const trimsVariety = finalItems.join('; ');
 
     setIsSubmitting(true);
 
@@ -279,43 +310,81 @@ export function TrimsRequestModal({
             </div>
           </div>
 
-          {/* Trims Variety */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-              Trims Variety / Specific Item <span className="text-rose-400">*</span>
-            </label>
-            <select
-              value={trimsVariety}
-              onChange={(e) => setTrimsVariety(e.target.value)}
-              className="w-full bg-navy-950 border border-navy-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-cyan-500 mb-2"
-            >
-              {COMMON_TRIMS_VARIETIES.map((v) => (
-                <option key={v} value={v}>
-                  {v}
-                </option>
-              ))}
-            </select>
-
-            {/* Quick Variety Chips */}
-            <div className="flex flex-wrap gap-1.5">
-              {['Complete Pack', 'Buttons', 'Thread', 'Elastic', 'Labels', 'Zippers'].map((chip) => (
+          {/* Trims Material Numbers & Descriptions */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-semibold text-slate-300">
+                Material Code & Description <span className="text-rose-400">*</span>
+              </label>
+              {availableMaterials.length > 0 && (
                 <button
                   type="button"
-                  key={chip}
-                  onClick={() => {
-                    const match = COMMON_TRIMS_VARIETIES.find(v => v.toLowerCase().includes(chip.toLowerCase()));
-                    if (match) setTrimsVariety(match);
-                  }}
-                  className={`text-[10px] px-2 py-0.5 rounded-lg border transition-colors ${
-                    trimsVariety.toLowerCase().includes(chip.toLowerCase())
-                      ? 'bg-cyan-950 text-cyan-300 border-cyan-500/50'
-                      : 'bg-navy-950/60 text-slate-400 border-navy-800 hover:text-white'
-                  }`}
+                  onClick={handleSelectAllMaterials}
+                  className="text-[11px] text-cyan-400 hover:text-cyan-300 font-semibold transition-colors"
                 >
-                  {chip}
+                  {selectedMaterials.length === availableMaterials.length ? 'Deselect All' : 'Select All'}
                 </button>
-              ))}
+              )}
             </div>
+
+            {availableMaterials.length > 0 ? (
+              <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1 bg-navy-950/70 p-2.5 rounded-xl border border-navy-700/80 divide-y divide-navy-800/60">
+                {availableMaterials.map((m) => {
+                  const label = `[${m.material}] - ${m.description}`;
+                  const isChecked = selectedMaterials.includes(label);
+                  return (
+                    <div
+                      key={m.material + m.description}
+                      onClick={() => toggleMaterial(label)}
+                      className={`flex items-start space-x-2.5 p-2 rounded-lg cursor-pointer transition-colors text-xs ${
+                        isChecked
+                          ? 'bg-cyan-950/50 text-cyan-200 border border-cyan-500/30'
+                          : 'hover:bg-navy-800/50 text-slate-300 border border-transparent'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={() => {}} // Handled by div onClick
+                        className="mt-0.5 rounded border-navy-600 bg-navy-900 text-cyan-500 focus:ring-0 shrink-0"
+                      />
+                      <div className="leading-snug break-words">
+                        <span className="font-mono font-bold text-cyan-300">[{m.material}]</span>{' '}
+                        <span className="text-slate-200">{m.description}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="p-3 bg-navy-950/50 border border-navy-800 rounded-xl text-xs text-slate-400">
+                {soLiInput ? (
+                  <p>
+                    No SAP Material codes found for <span className="font-mono text-cyan-400">{soLiInput}</span> in current database.
+                    Please type the specific trim item below:
+                  </p>
+                ) : (
+                  <p>Please select or enter an SO_LI above to load its trim materials.</p>
+                )}
+              </div>
+            )}
+
+            {/* Optional Custom or Additional Material Input */}
+            <div>
+              <input
+                type="text"
+                placeholder={availableMaterials.length > 0 ? "+ Add other trim if needed (optional)..." : "e.g. [30012896] - Sewing Thread / Elastic / Buttons"}
+                value={customItem}
+                onChange={(e) => setCustomItem(e.target.value)}
+                className="w-full bg-navy-950 border border-navy-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+              />
+            </div>
+
+            {selectedMaterials.length > 0 && (
+              <div className="text-[11px] text-cyan-400 font-medium">
+                ✓ {selectedMaterials.length} material{selectedMaterials.length > 1 ? 's' : ''} selected
+              </div>
+            )}
           </div>
 
           {/* Additional Notes / Urgency */}

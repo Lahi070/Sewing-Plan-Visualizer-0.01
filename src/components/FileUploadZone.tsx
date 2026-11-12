@@ -8,14 +8,14 @@ interface FileUploadZoneProps {
   stepNumber: number;
   title: string;
   subtitle: string;
-  fileType: 'sewing' | 'knitting' | 'trims';
+  fileType: 'sewing' | 'knitting' | 'trims' | 'materials';
   lastUploadedAt?: string;
   lastFileName?: string;
   lastSheetUsed?: string;
   onFileParsed: (parsedData: {
     fileName: string;
     workbook: XLSX.WorkBook;
-    fileType: 'sewing' | 'knitting' | 'trims';
+    fileType: 'sewing' | 'knitting' | 'trims' | 'materials';
   }) => void;
   isLoading?: boolean;
 }

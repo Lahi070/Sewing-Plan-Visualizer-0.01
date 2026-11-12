@@ -3,6 +3,7 @@ import {
   SewingPlanRow,
   KnittingPlanRow,
   TrimsPlanRow,
+  TrimsMaterialRecord,
   UploadMetadataRecord,
   AppDataset,
 } from './types';
@@ -58,12 +59,13 @@ export async function getActiveDataset(): Promise<AppDataset> {
   // If Supabase is configured, fetch latest tables
   if (isSupabaseConfigured() && supabase) {
     try {
-      const [sewingRes, knitRes, trimsRes, metaRes, overridesRes] = await Promise.all([
+      const [sewingRes, knitRes, trimsRes, metaRes, overridesRes, materialsRes] = await Promise.all([
         fetchAllRows('sewing_plan'),
         fetchAllRows('knitting_plan'),
         fetchAllRows('trims_plan'),
         supabase.from('upload_metadata').select('*').order('uploaded_at', { ascending: false }),
-        fetchAllRows('manual_overrides').catch(() => ({ data: [], error: null }))
+        fetchAllRows('manual_overrides').catch(() => ({ data: [], error: null })),
+        fetchAllRows('trims_materials').catch(() => ({ data: [], error: null })),
       ]);
 
       if (!sewingRes.error && !knitRes.error && !trimsRes.error) {
@@ -143,6 +145,15 @@ export async function getActiveDataset(): Promise<AppDataset> {
               uniqueSoLis: m.unique_so_lis,
               uploadedAt: m.uploaded_at,
             };
+          } else if (m.file_type === 'materials' && !metadata.materials) {
+            metadata.materials = {
+              fileType: 'materials',
+              fileName: m.file_name,
+              sheetUsed: m.sheet_used,
+              rowCount: m.row_count,
+              uniqueSoLis: m.unique_so_lis,
+              uploadedAt: m.uploaded_at,
+            };
           }
         }
 
@@ -155,12 +166,20 @@ export async function getActiveDataset(): Promise<AppDataset> {
           });
         }
 
+        const trimsMaterials: TrimsMaterialRecord[] = (materialsRes?.data || []).map((r: any) => ({
+          id: r.id,
+          so_li: r.so_li,
+          material: r.material,
+          description: r.description,
+        }));
+
         // Always return Supabase data when connected, even if tables are empty.
         // This prevents fallback to localStorage/demo data on other devices.
         return {
           sewingPlan,
           knittingPlan,
           trimsPlan,
+          trimsMaterials,
           overrides,
           metadata: {
             ...metadata,

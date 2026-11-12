@@ -112,6 +112,25 @@ export async function POST(req: NextRequest) {
         const { error } = await supabase.from('trims_plan').insert(chunk);
         if (error) throw error;
       }
+    } else if (fileType === 'materials') {
+      // Overwrite trims_materials table
+      const { error: delErr4 } = await supabase.from('trims_materials').delete().neq('id', -1);
+      if (delErr4 && !delErr4.message.includes('does not exist')) {
+        throw new Error(`Delete trims_materials failed: ${delErr4.message}`);
+      }
+
+      const dbRows = rows.map((r: any) => ({
+        so_li: r.so_li,
+        material: r.material,
+        description: r.description,
+      }));
+
+      const chunkSize = 500;
+      for (let i = 0; i < dbRows.length; i += chunkSize) {
+        const chunk = dbRows.slice(i, i + chunkSize);
+        const { error } = await supabase.from('trims_materials').insert(chunk);
+        if (error && !error.message.includes('does not exist')) throw error;
+      }
     }
 
     // Insert metadata record

@@ -31,3 +31,14 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# excel and local data files (privacy protection)
+*.xlsx
+*.xls
+*.csv
+*.XLSX
+*.XLS
+*.xlsx.*
+*.XLSX.*
+trims_materials*
+

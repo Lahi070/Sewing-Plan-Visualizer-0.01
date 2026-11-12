@@ -222,6 +222,7 @@ export default function DashboardPage() {
         initialSoLi={selectedRequestItem?.so_li}
         initialModule={selectedRequestItem?.module}
         availableItems={items}
+        trimsMaterials={dataset.trimsMaterials}
         onSuccess={() => {
           refreshRequestsCount();
         }}

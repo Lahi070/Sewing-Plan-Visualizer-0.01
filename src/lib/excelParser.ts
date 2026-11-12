@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import { SewingPlanRow, KnittingPlanRow, TrimsPlanRow } from './types';
+import { SewingPlanRow, KnittingPlanRow, TrimsPlanRow, TrimsMaterialRecord } from './types';
 
 /**
  * Normalizes Module strings e.g. "M7", "Module 07", "Line 7", "07", "M-07" -> "M07"
@@ -731,3 +731,64 @@ export function parseTrimsReadinessWorkbook(
     totalRawRows: totalRawCount,
   };
 }
+
+/**
+ * 4. Parse Trims Material Master / SAP Issue Sheet
+ */
+export function parseTrimsMaterialsWorkbook(workbook: XLSX.WorkBook): {
+  rows: TrimsMaterialRecord[];
+  sheetUsed: string;
+  totalRawRows: number;
+  uniqueSoLis: number;
+} {
+  const sheetName = workbook.SheetNames[0] || 'Sheet1';
+  const worksheet = workbook.Sheets[sheetName];
+  if (!worksheet) {
+    throw new Error(`Could not find sheet in Trims Materials file.`);
+  }
+
+  const rawRows: any[] = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
+  const rows: TrimsMaterialRecord[] = [];
+  const seenSet = new Set<string>();
+  const soliSet = new Set<string>();
+
+  for (const r of rawRows) {
+    // 1. Extract SO and LI
+    let so = r['Sales Order'] ?? r['sales order'] ?? r['Sales order'] ?? r['SO'] ?? r['Order'];
+    let li = r['Sales order item'] ?? r['Sales Order Item'] ?? r['Item'] ?? r['Line item'] ?? r['LI'];
+
+    const so_li = normalizeSoLi(r['SO_LI'] ?? r['so_li'] ?? '', so, li);
+    if (!so_li) continue;
+
+    // 2. Extract Material Code
+    const material = String(
+      r['Material'] ?? r['material'] ?? r['Material Code'] ?? r['Material Number'] ?? r['Material#'] ?? ''
+    ).trim();
+    if (!material) continue;
+
+    // 3. Extract Material Description
+    const description = String(
+      r['Material Description'] ?? r['material description'] ?? r['Description'] ?? r['Item Description'] ?? ''
+    ).trim();
+
+    // Deduplicate same material for same SO_LI
+    const key = `${so_li}__${material}`;
+    if (seenSet.has(key)) continue;
+    seenSet.add(key);
+    soliSet.add(so_li);
+
+    rows.push({
+      so_li,
+      material,
+      description: description || material,
+    });
+  }
+
+  return {
+    rows,
+    sheetUsed: sheetName,
+    totalRawRows: rawRows.length,
+    uniqueSoLis: soliSet.size,
+  };
+}
+

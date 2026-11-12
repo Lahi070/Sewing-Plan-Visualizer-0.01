@@ -115,8 +115,15 @@ export interface ModuleSummary {
   items: MatchedReadinessItem[];
 }
 
+export interface TrimsMaterialRecord {
+  id?: number;
+  so_li: string;
+  material: string;
+  description: string;
+}
+
 export interface UploadMetadataRecord {
-  fileType: 'sewing' | 'knitting' | 'trims';
+  fileType: 'sewing' | 'knitting' | 'trims' | 'materials';
   fileName: string;
   sheetUsed: string;
   rowCount: number;
@@ -128,11 +135,13 @@ export interface AppDataset {
   sewingPlan: SewingPlanRow[];
   knittingPlan: KnittingPlanRow[];
   trimsPlan: TrimsPlanRow[];
+  trimsMaterials?: TrimsMaterialRecord[];
   overrides: Record<string, string>;
   metadata: {
     sewing?: UploadMetadataRecord;
     knitting?: UploadMetadataRecord;
     trims?: UploadMetadataRecord;
+    materials?: UploadMetadataRecord;
     lastUpdated?: string;
   };
 }

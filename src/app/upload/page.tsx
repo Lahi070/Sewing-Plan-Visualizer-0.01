@@ -24,6 +24,7 @@ import {
   parseSewingPlanWorkbook,
   parseKnittingWipWorkbook,
   parseTrimsReadinessWorkbook,
+  parseTrimsMaterialsWorkbook,
   discoverTrimsDatedSheets,
 } from '@/lib/excelParser';
 import { evaluateReadiness } from '@/lib/matcherEngine';
@@ -33,7 +34,7 @@ import {
   isSupabaseConfigured,
 } from '@/lib/supabase';
 import { INITIAL_DATASET } from '@/lib/sampleData';
-import { AppDataset, SewingPlanRow, KnittingPlanRow, TrimsPlanRow, UploadMetadataRecord } from '@/lib/types';
+import { AppDataset, SewingPlanRow, KnittingPlanRow, TrimsPlanRow, TrimsMaterialRecord, UploadMetadataRecord } from '@/lib/types';
 import { formatNumber } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 
@@ -128,6 +129,14 @@ export default function AdminUploadPage() {
     availableSheets: ReturnType<typeof discoverTrimsDatedSheets>;
     rawCount: number;
     rawWorkbook?: XLSX.WorkBook;
+  } | null>(null);
+
+  const [stagedMaterials, setStagedMaterials] = useState<{
+    rows: TrimsMaterialRecord[];
+    fileName: string;
+    sheetUsed: string;
+    rawCount: number;
+    uniqueSoLis: number;
   } | null>(null);
 
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
@@ -265,9 +274,26 @@ export default function AdminUploadPage() {
     }
   };
 
+  // 4. Trims Materials Master Parse Handler
+  const handleMaterialsParsed = ({ fileName, workbook }: { fileName: string; workbook: XLSX.WorkBook }) => {
+    try {
+      const { rows, sheetUsed, totalRawRows, uniqueSoLis } = parseTrimsMaterialsWorkbook(workbook);
+      setStagedMaterials({
+        rows,
+        fileName,
+        sheetUsed,
+        rawCount: totalRawRows,
+        uniqueSoLis,
+      });
+      setSyncStatus({ type: null, message: '' });
+    } catch (err: any) {
+      alert(`Error in Trims Materials Master: ${err.message}`);
+    }
+  };
+
   // Synchronize staged data to Database & Local Store
   const handleCommitSync = async () => {
-    if (!stagedSewing && !stagedKnitting && !stagedTrims) {
+    if (!stagedSewing && !stagedKnitting && !stagedTrims && !stagedMaterials) {
       alert('Please upload at least one Excel file to synchronize.');
       return;
     }
@@ -280,6 +306,7 @@ export default function AdminUploadPage() {
         sewingPlan: stagedSewing ? stagedSewing.rows : currentDataset.sewingPlan,
         knittingPlan: stagedKnitting ? stagedKnitting.rows : currentDataset.knittingPlan,
         trimsPlan: stagedTrims ? stagedTrims.rows : currentDataset.trimsPlan,
+        trimsMaterials: stagedMaterials ? stagedMaterials.rows : currentDataset.trimsMaterials,
         overrides: currentDataset.overrides || {},
         metadata: {
           ...currentDataset.metadata,
@@ -368,6 +395,33 @@ export default function AdminUploadPage() {
         }
       }
 
+      // 4. Sync Trims Materials Master if staged
+      if (stagedMaterials) {
+        const metadata: UploadMetadataRecord = {
+          fileType: 'materials',
+          fileName: stagedMaterials.fileName,
+          sheetUsed: stagedMaterials.sheetUsed,
+          rowCount: stagedMaterials.rows.length,
+          uniqueSoLis: stagedMaterials.uniqueSoLis,
+          uploadedAt: new Date().toISOString(),
+        };
+        updatedDataset.metadata.materials = metadata;
+
+        const res = await fetch('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fileType: 'materials',
+            rows: stagedMaterials.rows,
+            metadata,
+          }),
+        });
+        if (!res.ok) {
+          const errData = await res.json();
+          throw new Error(`Materials sync failed: ${errData.error || res.statusText}`);
+        }
+      }
+
       // Save locally as well
       saveLocalDataset(updatedDataset);
       setCurrentDataset(updatedDataset);
@@ -376,6 +430,7 @@ export default function AdminUploadPage() {
       setStagedSewing(null);
       setStagedKnitting(null);
       setStagedTrims(null);
+      setStagedMaterials(null);
 
       setSyncStatus({
         type: 'success',
@@ -399,6 +454,7 @@ export default function AdminUploadPage() {
       setStagedSewing(null);
       setStagedKnitting(null);
       setStagedTrims(null);
+      setStagedMaterials(null);
       setSyncStatus({
         type: 'success',
         message: 'Reset back to authentic factory sample records.',
@@ -468,7 +524,7 @@ export default function AdminUploadPage() {
     );
   }
 
-  const hasAnyStaged = Boolean(stagedSewing || stagedKnitting || stagedTrims);
+  const hasAnyStaged = Boolean(stagedSewing || stagedKnitting || stagedTrims || stagedMaterials);
 
   return (
     <div className="min-h-screen bg-navy-950 text-slate-100 flex flex-col selection:bg-cyan-500 selection:text-white">
@@ -631,8 +687,8 @@ export default function AdminUploadPage() {
           </div>
         </div>
 
-        {/* 3 Upload Dropzones */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* 4 Upload Dropzones */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
           {/* 1. Sewing Plan */}
           <FileUploadZone
             stepNumber={1}
@@ -668,6 +724,18 @@ export default function AdminUploadPage() {
             lastUploadedAt={currentDataset.metadata.trims?.uploadedAt}
             onFileParsed={handleTrimsParsed}
           />
+
+          {/* 4. Trims Materials Master */}
+          <FileUploadZone
+            stepNumber={4}
+            title="Trims Material Master (BOM)"
+            subtitle="Auto-extracts SAP material codes & descriptions per SO_LI for TL request items."
+            fileType="materials"
+            lastFileName={currentDataset.metadata.materials?.fileName}
+            lastSheetUsed={currentDataset.metadata.materials?.sheetUsed}
+            lastUploadedAt={currentDataset.metadata.materials?.uploadedAt}
+            onFileParsed={handleMaterialsParsed}
+          />
         </div>
 
         {/* Staged Upload Verification Card */}
@@ -695,7 +763,7 @@ export default function AdminUploadPage() {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
               {/* Sewing Staged Info */}
               <div className="bg-navy-900/80 p-4 rounded-2xl border border-navy-700/80">
                 <div className="flex items-center justify-between font-bold text-white mb-1">
@@ -760,6 +828,25 @@ export default function AdminUploadPage() {
                         ))}
                       </select>
                     </div>
+                  </div>
+                ) : (
+                  <span className="text-[11px] text-slate-500">Retaining previously uploaded data</span>
+                )}
+              </div>
+
+              {/* Trims Materials Staged Info */}
+              <div className="bg-navy-900/80 p-4 rounded-2xl border border-navy-700/80">
+                <div className="flex items-center justify-between font-bold text-white mb-1">
+                  <span>Trims Materials</span>
+                  <span className="font-mono text-emerald-400">
+                    {stagedMaterials ? `${stagedMaterials.rows.length} items` : 'Unchanged'}
+                  </span>
+                </div>
+                {stagedMaterials ? (
+                  <div className="text-[11px] text-slate-400 space-y-0.5">
+                    <div>File: <span className="font-semibold text-slate-200">{stagedMaterials.fileName}</span></div>
+                    <div>SO_LIs: <span className="font-mono text-cyan-300">{stagedMaterials.uniqueSoLis} unique orders</span></div>
+                    <div>Total entries: <span className="font-mono text-amber-400">{stagedMaterials.rawCount}</span></div>
                   </div>
                 ) : (
                   <span className="text-[11px] text-slate-500">Retaining previously uploaded data</span>
