@@ -215,14 +215,14 @@ export function ReadinessTable({
   const exportToCSV = () => {
     const headers = [
       'Module', 'SO_LI', 'Customer', 'Style', 'Product Type', 'CW',
-      'Planned Date', 'Days to Sew', 'Planned Qty', 'Knitting WIP', 'SM WIP (Supermarket)',
+      'Planned Date', 'Days to Sew', 'Planned Qty', 'Knitting WIP', 'Bal to QC', 'SM WIP (Supermarket)',
       'Knitting Ready', 'Trims Status', 'Trims PED', 'Trims Ready',
       'Overall Status', 'Status Reason',
     ];
     const rows = sortedItems.map((item) => [
       item.module, item.so_li, item.customer, item.style, item.productType, item.cw,
       item.plannedDate || '', item.diffDays, item.qtyNeeded,
-      (item.knitQty && item.knitQty > 0 ? item.knitQty : item.knitSmWip), item.knitSmWip,
+      (item.knitQty && item.knitQty > 0 ? item.knitQty : item.knitSmWip), item.knitBalToQc || 0, item.knitSmWip,
       item.knitReady ? 'YES' : 'NO', item.trimsStatus, item.trimsPed || '',
       item.trimsReady ? 'YES' : 'NO', item.overallStatus,
       `"${(item.statusReason || '').replace(/"/g, '""')}"`,
@@ -614,7 +614,12 @@ export function ReadinessTable({
                           }`}>
                             <span>{formatNumber(item.qtyNeeded)} / {formatNumber((item.knitQty && item.knitQty > 0) ? item.knitQty : (item.knitDetails?.knitQty && item.knitDetails.knitQty > 0) ? item.knitDetails.knitQty : (item.knitSmWip || 0))}</span>
                           </span>
-                          <span className="block text-[10px] text-slate-400 mt-0.5">{item.knitReady ? 'Knit Ready' : 'Fabric Shortage'}</span>
+                          <span className="block text-[10px] text-slate-400 mt-0.5">
+                            {item.knitReady ? 'Knit Ready' : 'Fabric Shortage'}
+                            {item.knitBalToQc !== undefined && item.knitBalToQc > 0 && (
+                              <span className="text-cyan-400/90 ml-1.5 font-medium">• Bal QC: {formatNumber(item.knitBalToQc)}</span>
+                            )}
+                          </span>
                         </div>
                       ) : (
                         <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-slate-900 text-slate-500 border border-slate-800">Not in Knit WIP</span>

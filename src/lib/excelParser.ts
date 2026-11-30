@@ -366,6 +366,14 @@ export function parseKnittingWipWorkbook(workbook: XLSX.WorkBook): {
   const rawRows: any[] = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
   const map = new Map<string, KnittingPlanRow>();
 
+  // Check if sheet contains a "Bal to QC" column
+  const hasBalToQcHeader = rawRows.slice(0, 20).some(r => {
+    return Object.keys(r).some(k => {
+      const clean = k.toLowerCase().replace(/[\s_\-\/().]/g, '');
+      return clean.includes('baltoqc') || clean.includes('balancetoqc') || clean.includes('balqc');
+    });
+  });
+
   // Helper to extract numeric values using multiple aliases & case/whitespace normalization
   const getNum = (r: Record<string, any>, aliases: string[]): number => {
     for (const a of aliases) {
@@ -428,6 +436,13 @@ export function parseKnittingWipWorkbook(workbook: XLSX.WorkBook): {
     if (knitQty === 0 && orderQty > 0) {
       knitQty = orderQty;
     }
+    const balToQcAliases = [
+      'Bal to QC', 'Bal To QC', 'BAL TO QC', 'Bal to qc', 'Balance to QC', 'Balance To QC',
+      'Bal_to_QC', 'Bal_To_QC', 'BalToQC', 'Bal to QC Qty', 'Balance to QC Qty',
+      'Bal to QC (Pcs)', 'Bal to QC (PCS)', 'Bal to QC pcs', 'Bal QC', 'Balance QC',
+      'Bal. to QC', 'Bal to Q.C', 'Bal to Q.C.', 'QC Bal', 'QC Balance'
+    ];
+    const balToQc = getNum(r, balToQcAliases);
     const pkinQty = getNum(r, ['PKIN Qty', 'PKIN', 'Pkin', 'PKIN_Qty']);
     const qcQty = getNum(r, ['QC Qty', 'QC', 'Qc', 'QC_Qty']);
     const shippedQty = getNum(r, ['Shipped Qty', 'Shipped', 'Ship Qty']);
@@ -440,6 +455,7 @@ export function parseKnittingWipWorkbook(workbook: XLSX.WorkBook): {
         smWipTotal: 0,
         orderQtyTotal: 0,
         knitQtyTotal: 0,
+        balToQcTotal: hasBalToQcHeader ? 0 : undefined,
         pkinQtyTotal: 0,
         qcQtyTotal: 0,
         shippedQtyTotal: 0,
@@ -451,6 +467,9 @@ export function parseKnittingWipWorkbook(workbook: XLSX.WorkBook): {
     item.smWipTotal += smWip;
     item.orderQtyTotal += orderQty;
     item.knitQtyTotal += knitQty;
+    if (hasBalToQcHeader) {
+      item.balToQcTotal = (item.balToQcTotal || 0) + balToQc;
+    }
     item.pkinQtyTotal = (item.pkinQtyTotal || 0) + pkinQty;
     item.qcQtyTotal = (item.qcQtyTotal || 0) + qcQty;
     item.shippedQtyTotal = (item.shippedQtyTotal || 0) + shippedQty;

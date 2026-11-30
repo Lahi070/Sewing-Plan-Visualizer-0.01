@@ -22,6 +22,7 @@ export interface KnittingPlanRow {
   smWipTotal: number; // Sum of SM WIP across size variants
   orderQtyTotal: number;
   knitQtyTotal: number;
+  balToQcTotal?: number;
   pkinQtyTotal?: number;
   qcQtyTotal?: number;
   shippedQtyTotal?: number;
@@ -62,10 +63,12 @@ export interface MatchedReadinessItem {
   knitFound: boolean;
   knitSmWip: number;
   knitQty?: number;
+  knitBalToQc?: number;
   knitReady: boolean;
   knitDetails?: {
     orderQty: number;
     knitQty: number;
+    balToQc?: number;
     sizeCount: number;
   };
 

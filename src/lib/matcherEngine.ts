@@ -66,6 +66,9 @@ export function evaluateReadiness(
   // DIAGNOSTIC
   console.log('[MatcherEngine] Input → Sewing:', safeSewing.length, 'Knitting:', safeKnitting.length, 'Trims:', safeTrims.length);
 
+  // Check if safeKnitting has Bal to QC data
+  const hasBalToQcData = safeKnitting.some(k => k.balToQcTotal !== undefined && k.balToQcTotal !== null);
+
   // ──── 1. KNITTING LOOKUP ────
   const knitMap = new Map<string, KnittingPlanRow>();
   const soKnitMap = new Map<string, KnittingPlanRow>();
@@ -73,6 +76,7 @@ export function evaluateReadiness(
     smWipTotal: number;
     orderQtyTotal: number;
     knitQtyTotal: number;
+    balToQcTotal: number;
     pkinQtyTotal: number;
     qcQtyTotal: number;
     sizeCount: number;
@@ -107,6 +111,7 @@ export function evaluateReadiness(
           smWipTotal: Number(k.smWipTotal) || 0,
           orderQtyTotal: Number(k.orderQtyTotal) || 0,
           knitQtyTotal: Number(k.knitQtyTotal) || 0,
+          balToQcTotal: Number(k.balToQcTotal) || 0,
           pkinQtyTotal: Number(k.pkinQtyTotal) || 0,
           qcQtyTotal: Number(k.qcQtyTotal) || 0,
           sizeCount: k.sizeCount || 1,
@@ -116,6 +121,7 @@ export function evaluateReadiness(
         existing.smWipTotal += Number(k.smWipTotal) || 0;
         existing.orderQtyTotal += Number(k.orderQtyTotal) || 0;
         existing.knitQtyTotal += Number(k.knitQtyTotal) || 0;
+        existing.balToQcTotal += Number(k.balToQcTotal) || 0;
         existing.pkinQtyTotal += Number(k.pkinQtyTotal) || 0;
         existing.qcQtyTotal += Number(k.qcQtyTotal) || 0;
         existing.sizeCount += (k.sizeCount || 1);
@@ -225,13 +231,22 @@ export function evaluateReadiness(
     const knitFound = Boolean(knit || soAgg);
     let knitSmWip = 0;
     let knitQty = 0;
+    let knitBalToQc = 0;
 
     if (knit) {
       knitSmWip = Number(knit.smWipTotal) || 0;
-      knitQty = Number(knit.knitQtyTotal) || Number(knit.orderQtyTotal) || Number(knit.smWipTotal) || 0;
+      knitQty = Number(knit.knitQtyTotal) || Number(knit.orderQtyTotal) || 0;
+      if (knitQty === 0 && knitSmWip > 0) {
+        knitQty = knitSmWip;
+      }
+      knitBalToQc = Number(knit.balToQcTotal) || 0;
     } else if (soAgg) {
       knitSmWip = Number(soAgg.smWipTotal) || 0;
-      knitQty = Number(soAgg.knitQtyTotal) || Number(soAgg.orderQtyTotal) || Number(soAgg.smWipTotal) || 0;
+      knitQty = Number(soAgg.knitQtyTotal) || Number(soAgg.orderQtyTotal) || 0;
+      if (knitQty === 0 && knitSmWip > 0) {
+        knitQty = knitSmWip;
+      }
+      knitBalToQc = Number(soAgg.balToQcTotal) || 0;
     }
 
     // Knitting readiness is based on knitted quantity (or SM WIP if available)
@@ -277,6 +292,19 @@ export function evaluateReadiness(
     if (trimsReady) _debugModTrims[_mod].ok++;
     else if (_debugModTrims[_mod].missed.length < 3) {
       _debugModTrims[_mod].missed.push(`${sew.so_li}(modOK=${isModuleMasterOk},found=${trimsFound},status=${trimsStatus})`);
+    }
+
+    // ── Exclusion Check for Completed Sales Orders (Bal to QC == 0 & SM WIP == 0) ──
+    // If Knitting WIP sheet contains "Bal to QC" data, filter out sales orders where
+    // Bal to QC <= 0 AND SM WIP <= 0 (since sewing has already taken all fabric in the past),
+    // UNLESS the sales order has trims required/present in the Trims sheet:
+    // ("Bal to QC kiyl part ekk thiye Knitting WIP sheet eke eka 0 wena sales oders ain krl
+    //   value ekk thiyena ewa pamanak show karanna nathnum data pramanaya wadi!
+    //   mokada knit wela Knitting Wip count eke agayak thibunath ewa wadak na SM Wip eka 0 wennama sewing eken aran gihin num!
+    //   namuth moketa hari adalawa plan wela thiyena deka trims pawathi num ema sales oder eka oni.")
+    const hasTrimsRecord = Boolean(trims || hasDateSpecificStatus);
+    if (hasBalToQcData && knitFound && knitBalToQc <= 0 && knitSmWip <= 0 && !hasTrimsRecord) {
+      continue;
     }
 
     const diffDays = calculateDaysRemaining(sew.plannedDate, anchorDate);
@@ -338,11 +366,13 @@ export function evaluateReadiness(
       knitFound,
       knitSmWip,
       knitQty: knitEffectiveQty,
+      knitBalToQc,
       knitReady,
       knitDetails: (knit || soAgg)
         ? {
             orderQty: Number(knit?.orderQtyTotal ?? soAgg?.orderQtyTotal) || 0,
             knitQty: knitEffectiveQty,
+            balToQc: knitBalToQc,
             sizeCount: knit?.sizeCount ?? soAgg?.sizeCount ?? 1,
           }
         : undefined,

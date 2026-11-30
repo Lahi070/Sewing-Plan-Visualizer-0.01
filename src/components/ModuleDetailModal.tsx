@@ -495,6 +495,9 @@ export function ModuleDetailModal({ moduleSummary, onClose }: ModuleDetailModalP
                                   </span>
                                   <span className="block text-[10px] text-slate-400 mt-0.5">
                                     {item.knitReady ? 'Knit Ready' : 'Fabric Shortage'}
+                                    {item.knitBalToQc !== undefined && item.knitBalToQc > 0 && (
+                                      <span className="text-cyan-400/90 ml-1.5 font-medium">• Bal QC: {formatNumber(item.knitBalToQc)}</span>
+                                    )}
                                   </span>
                                 </div>
                               ) : (
