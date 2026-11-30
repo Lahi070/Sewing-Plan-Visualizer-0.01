@@ -531,10 +531,10 @@ export function ReadinessTable({
               <th onClick={() => toggleSort('qty')} className="py-3 px-4 text-right cursor-pointer hover:bg-navy-800/80 transition-colors">
                 <div className="flex items-center justify-end space-x-1"><span>Sew Qty</span><ArrowUpDown className="w-3 h-3 text-cyan-400/80" /></div>
               </th>
+              <th className="py-3 px-4 text-center">Knitting WIP Status</th>
               <th onClick={() => toggleSort('smwip')} className="py-3 px-4 text-center cursor-pointer hover:bg-navy-800/80 transition-colors">
                 <div className="flex items-center justify-center space-x-1"><span>SM WIP (Supermarket)</span><ArrowUpDown className="w-3 h-3 text-cyan-400/80" /></div>
               </th>
-              <th className="py-3 px-4 text-center">Knitting WIP Status</th>
               <th className="py-3 px-4 text-center">Trims (RMW) Status</th>
               <th onClick={() => toggleSort('status')} className="py-3 px-4 text-center cursor-pointer hover:bg-navy-800/80 transition-colors">
                 <div className="flex items-center justify-center space-x-1"><span>Overall Status</span><ArrowUpDown className="w-3 h-3 text-cyan-400/80" /></div>
@@ -598,7 +598,23 @@ export function ReadinessTable({
                       {formatNumber(item.qtyNeeded)} pcs
                     </td>
 
-                    {/* SM WIP (Supermarket) - NEW COLUMN */}
+                    {/* Knit WIP Status (Original Knitting WIP) */}
+                    <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                      {item.knitFound ? (
+                        <div>
+                          <span className={`inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg text-xs font-mono font-bold border ${
+                            item.knitReady ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40' : 'bg-rose-950/80 text-rose-300 border-rose-500/40'
+                          }`}>
+                            <span>{formatNumber(item.qtyNeeded)} / {formatNumber(item.knitQty ?? item.knitDetails?.knitQty ?? item.knitSmWip)}</span>
+                          </span>
+                          <span className="block text-[10px] text-slate-400 mt-0.5">{item.knitReady ? 'Knit Ready' : 'Fabric Shortage'}</span>
+                        </div>
+                      ) : (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-slate-900 text-slate-500 border border-slate-800">Not in Knit WIP</span>
+                      )}
+                    </td>
+
+                    {/* SM WIP (Supermarket) - Dedicated Column */}
                     <td className="py-3.5 px-4 text-center whitespace-nowrap">
                       {item.knitFound ? (
                         <div>
@@ -623,24 +639,6 @@ export function ReadinessTable({
                         </div>
                       ) : (
                         <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-slate-900 text-slate-500 border border-slate-800">No SM WIP</span>
-                      )}
-                    </td>
-
-                    {/* Knit WIP Status */}
-                    <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                      {item.knitFound ? (
-                        <div>
-                          <span className={`inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg text-xs font-bold border ${
-                            item.knitReady ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40' : 'bg-rose-950/80 text-rose-300 border-rose-500/40'
-                          }`}>
-                            <span>{item.knitReady ? 'Knit Ready' : 'Fabric Shortage'}</span>
-                          </span>
-                          <span className="block text-[10px] text-slate-400 mt-0.5 font-mono">
-                            Sew: {formatNumber(item.qtyNeeded)} / WIP: {formatNumber(item.knitSmWip)}
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-slate-900 text-slate-500 border border-slate-800">Not in Knit WIP</span>
                       )}
                     </td>
 

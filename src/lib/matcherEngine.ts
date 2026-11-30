@@ -36,10 +36,10 @@ export function isTrimsReady(status: string | undefined): boolean {
   return true;
 }
 
-function buildIssueReason(knitFound: boolean, knitReady: boolean, knitSmWip: number, qtyNeeded: number, trimsFound: boolean, trimsReady: boolean, trimsStatus: string): string {
+function buildIssueReason(knitFound: boolean, knitReady: boolean, knitQty: number, qtyNeeded: number, trimsFound: boolean, trimsReady: boolean, trimsStatus: string): string {
   const issues: string[] = [];
   if (!knitFound) issues.push('Knitting WIP not found');
-  else if (!knitReady) issues.push(`Knit short (${knitSmWip}/${qtyNeeded} pcs)`);
+  else if (!knitReady) issues.push(Knit short (/ pcs));
   if (!trimsFound) issues.push('Trims verification pending');
   else if (!trimsReady) issues.push(`Trims allocation: ${trimsStatus || 'RED'}`);
   return issues.length === 0 ? 'Prerequisites verified' : issues.join(' • ');
@@ -224,14 +224,19 @@ export function evaluateReadiness(
     // ── 1. Evaluate Knitting Side ──
     const knitFound = Boolean(knit || soAgg);
     let knitSmWip = 0;
+    let knitQty = 0;
+
     if (knit) {
-      // True Supermarket WIP from knitting sheet (even if 0)
       knitSmWip = Number(knit.smWipTotal) || 0;
+      knitQty = Number(knit.knitQtyTotal) || Number(knit.orderQtyTotal) || Number(knit.smWipTotal) || 0;
     } else if (soAgg) {
       knitSmWip = Number(soAgg.smWipTotal) || 0;
+      knitQty = Number(soAgg.knitQtyTotal) || Number(soAgg.orderQtyTotal) || Number(soAgg.smWipTotal) || 0;
     }
 
-    const knitReady = knitFound && knitSmWip >= sew.qty;
+    // Knitting readiness is based on knitted quantity (or SM WIP if available)
+    const knitEffectiveQty = knitQty > 0 ? knitQty : knitSmWip;
+    const knitReady = knitFound && knitEffectiveQty >= sew.qty;
 
     // ── 2. Evaluate Trims Side ──
     const cleanMod = normalizeModuleName(sew.module);
@@ -283,20 +288,20 @@ export function evaluateReadiness(
 
     if (knitReady && trimsReady) {
       overallStatus = 'READY';
-      statusReason = `Ready: Knit (${sew.qty}/${knitSmWip} pcs) & Trims OK`;
+      statusReason = `Ready: Knit (${sew.qty}/${knitEffectiveQty} pcs) & Trims OK`;
       readyCount++;
     } else if (knitFound || trimsFound) {
       if (diffDays <= 0) {
         overallStatus = 'NOT_READY';
-        statusReason = buildIssueReason(knitFound, knitReady, knitSmWip, sew.qty, trimsFound, trimsReady, trimsStatus);
+        statusReason = buildIssueReason(knitFound, knitReady, knitEffectiveQty, sew.qty, trimsFound, trimsReady, trimsStatus);
         notReadyCount++;
       } else if (diffDays <= 3) {
         overallStatus = 'AT_RISK';
-        statusReason = buildIssueReason(knitFound, knitReady, knitSmWip, sew.qty, trimsFound, trimsReady, trimsStatus);
+        statusReason = buildIssueReason(knitFound, knitReady, knitEffectiveQty, sew.qty, trimsFound, trimsReady, trimsStatus);
         atRiskCount++;
       } else {
         overallStatus = 'UPCOMING';
-        statusReason = buildIssueReason(knitFound, knitReady, knitSmWip, sew.qty, trimsFound, trimsReady, trimsStatus);
+        statusReason = buildIssueReason(knitFound, knitReady, knitEffectiveQty, sew.qty, trimsFound, trimsReady, trimsStatus);
         upcomingCount++;
       }
     } else {
@@ -332,6 +337,7 @@ export function evaluateReadiness(
       qtyNeeded: Number(sew.qty) || 0,
       knitFound,
       knitSmWip,
+      knitQty,
       knitReady,
       knitDetails: knit ? { orderQty: knit.orderQtyTotal, knitQty: knit.knitQtyTotal, sizeCount: knit.sizeCount } : undefined,
       trimsFound,
@@ -361,7 +367,7 @@ export function evaluateReadiness(
     mod.totalItems += 1;
     mod.totalQty += Number(sew.qty) || 0;
     mod.knitTotalNeededQty += Number(sew.qty) || 0;
-    mod.knitCompletedQty += Math.min(Number(sew.qty) || 0, knitSmWip);
+    mod.knitCompletedQty += Math.min(Number(sew.qty) || 0, knitEffectiveQty);
     if (trimsReady) mod.trimsOkCount += 1;
     mod.trimsTotalCount += 1;
 

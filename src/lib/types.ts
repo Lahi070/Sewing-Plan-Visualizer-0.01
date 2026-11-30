@@ -61,6 +61,7 @@ export interface MatchedReadinessItem {
   // Knitting Side
   knitFound: boolean;
   knitSmWip: number;
+  knitQty?: number;
   knitReady: boolean;
   knitDetails?: {
     orderQty: number;

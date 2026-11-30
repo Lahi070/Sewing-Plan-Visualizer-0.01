@@ -440,8 +440,8 @@ export function ModuleDetailModal({ moduleSummary, onClose }: ModuleDetailModalP
                       <th className="py-2.5 px-3 text-left">Style / Product</th>
                       <th className="py-2.5 px-3 text-left">Planned Date</th>
                       <th className="py-2.5 px-3 text-right">Sew Qty</th>
+                      <th className="py-2.5 px-3 text-center">Knitting WIP</th>
                       <th className="py-2.5 px-3 text-center">SM WIP (Supermarket)</th>
-                      <th className="py-2.5 px-3 text-center">Knitting Status</th>
                       <th className="py-2.5 px-3 text-center">Trims</th>
                       <th className="py-2.5 px-3 text-center">Overall</th>
                     </tr>
@@ -485,6 +485,26 @@ export function ModuleDetailModal({ moduleSummary, onClose }: ModuleDetailModalP
                               {item.knitFound ? (
                                 <div>
                                   <span
+                                    className={`inline-flex items-center px-2 py-0.5 rounded font-mono font-semibold text-[11px] border ${
+                                      item.knitReady
+                                        ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40'
+                                        : 'bg-rose-950/80 text-rose-300 border-rose-500/40'
+                                    }`}
+                                  >
+                                    {formatNumber(item.qtyNeeded)} / {formatNumber(item.knitQty ?? item.knitDetails?.knitQty ?? item.knitSmWip)}
+                                  </span>
+                                  <span className="block text-[10px] text-slate-400 mt-0.5">
+                                    {item.knitReady ? 'Knit Ready' : 'Fabric Shortage'}
+                                  </span>
+                                </div>
+                              ) : (
+                                <span className="text-slate-500 font-mono text-[11px]">No Knit</span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                              {item.knitFound ? (
+                                <div>
+                                  <span
                                     className={`inline-flex items-center px-2.5 py-0.5 rounded-lg font-mono font-bold text-xs border ${
                                       item.knitSmWip >= item.qtyNeeded
                                         ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40'
@@ -507,26 +527,6 @@ export function ModuleDetailModal({ moduleSummary, onClose }: ModuleDetailModalP
                                 </div>
                               ) : (
                                 <span className="text-slate-500 font-mono text-[11px]">No Knit WIP</span>
-                              )}
-                            </td>
-                            <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                              {item.knitFound ? (
-                                <div>
-                                  <span
-                                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                                      item.knitReady
-                                        ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40'
-                                        : 'bg-rose-950/80 text-rose-300 border-rose-500/40'
-                                    }`}
-                                  >
-                                    {item.knitReady ? 'Knit Ready' : 'Fabric Shortage'}
-                                  </span>
-                                  <span className="block text-[9px] text-slate-400 mt-0.5 font-mono">
-                                    Sew: {formatNumber(item.qtyNeeded)} / WIP: {formatNumber(item.knitSmWip)}
-                                  </span>
-                                </div>
-                              ) : (
-                                <span className="text-slate-500 text-[11px]">Not in Knit WIP</span>
                               )}
                             </td>
                             <td className="py-2.5 px-3 text-center">
