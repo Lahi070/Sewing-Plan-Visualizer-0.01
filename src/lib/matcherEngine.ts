@@ -39,7 +39,7 @@ export function isTrimsReady(status: string | undefined): boolean {
 function buildIssueReason(knitFound: boolean, knitReady: boolean, knitQty: number, qtyNeeded: number, trimsFound: boolean, trimsReady: boolean, trimsStatus: string): string {
   const issues: string[] = [];
   if (!knitFound) issues.push('Knitting WIP not found');
-  else if (!knitReady) issues.push(Knit short (/ pcs));
+  else if (!knitReady) issues.push(`Knit short (${knitQty}/${qtyNeeded} pcs)`);
   if (!trimsFound) issues.push('Trims verification pending');
   else if (!trimsReady) issues.push(`Trims allocation: ${trimsStatus || 'RED'}`);
   return issues.length === 0 ? 'Prerequisites verified' : issues.join(' • ');
@@ -337,9 +337,15 @@ export function evaluateReadiness(
       qtyNeeded: Number(sew.qty) || 0,
       knitFound,
       knitSmWip,
-      knitQty,
+      knitQty: knitEffectiveQty,
       knitReady,
-      knitDetails: knit ? { orderQty: knit.orderQtyTotal, knitQty: knit.knitQtyTotal, sizeCount: knit.sizeCount } : undefined,
+      knitDetails: (knit || soAgg)
+        ? {
+            orderQty: Number(knit?.orderQtyTotal ?? soAgg?.orderQtyTotal) || 0,
+            knitQty: knitEffectiveQty,
+            sizeCount: knit?.sizeCount ?? soAgg?.sizeCount ?? 1,
+          }
+        : undefined,
       trimsFound,
       trimsStatus: trimsStatus || (trimsFound ? 'OK' : 'PENDING'),
       trimsPsd: trims?.psd || '',

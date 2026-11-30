@@ -491,7 +491,7 @@ export function ModuleDetailModal({ moduleSummary, onClose }: ModuleDetailModalP
                                         : 'bg-rose-950/80 text-rose-300 border-rose-500/40'
                                     }`}
                                   >
-                                    {formatNumber(item.qtyNeeded)} / {formatNumber(item.knitQty ?? item.knitDetails?.knitQty ?? item.knitSmWip)}
+                                    {formatNumber(item.qtyNeeded)} / {formatNumber((item.knitQty && item.knitQty > 0) ? item.knitQty : (item.knitDetails?.knitQty && item.knitDetails.knitQty > 0) ? item.knitDetails.knitQty : (item.knitSmWip || 0))}
                                   </span>
                                   <span className="block text-[10px] text-slate-400 mt-0.5">
                                     {item.knitReady ? 'Knit Ready' : 'Fabric Shortage'}

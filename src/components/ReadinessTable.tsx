@@ -32,7 +32,7 @@ interface ReadinessTableProps {
   onRequestTrims?: (item?: MatchedReadinessItem) => void;
 }
 
-type SortField = 'date' | 'module' | 'status' | 'qty' | 'soli' | 'smwip';
+type SortField = 'date' | 'module' | 'status' | 'qty' | 'soli' | 'smwip' | 'knitwip';
 type SortOrder = 'asc' | 'desc';
 
 export function ReadinessTable({
@@ -163,6 +163,10 @@ export function ReadinessTable({
         comparison = a.qtyNeeded - b.qtyNeeded;
       } else if (sortField === 'smwip') {
         comparison = a.knitSmWip - b.knitSmWip;
+      } else if (sortField === 'knitwip') {
+        const knitA = (a.knitQty && a.knitQty > 0) ? a.knitQty : a.knitSmWip;
+        const knitB = (b.knitQty && b.knitQty > 0) ? b.knitQty : b.knitSmWip;
+        comparison = knitA - knitB;
       } else if (sortField === 'module') {
         comparison = a.module.localeCompare(b.module, undefined, { numeric: true });
       } else if (sortField === 'soli') {
@@ -211,13 +215,14 @@ export function ReadinessTable({
   const exportToCSV = () => {
     const headers = [
       'Module', 'SO_LI', 'Customer', 'Style', 'Product Type', 'CW',
-      'Planned Date', 'Days to Sew', 'Planned Qty', 'SM WIP (Supermarket)', 'Knitting SM WIP',
+      'Planned Date', 'Days to Sew', 'Planned Qty', 'Knitting WIP', 'SM WIP (Supermarket)',
       'Knitting Ready', 'Trims Status', 'Trims PED', 'Trims Ready',
       'Overall Status', 'Status Reason',
     ];
     const rows = sortedItems.map((item) => [
       item.module, item.so_li, item.customer, item.style, item.productType, item.cw,
-      item.plannedDate || '', item.diffDays, item.qtyNeeded, item.knitSmWip, item.knitSmWip,
+      item.plannedDate || '', item.diffDays, item.qtyNeeded,
+      (item.knitQty && item.knitQty > 0 ? item.knitQty : item.knitSmWip), item.knitSmWip,
       item.knitReady ? 'YES' : 'NO', item.trimsStatus, item.trimsPed || '',
       item.trimsReady ? 'YES' : 'NO', item.overallStatus,
       `"${(item.statusReason || '').replace(/"/g, '""')}"`,
@@ -531,7 +536,9 @@ export function ReadinessTable({
               <th onClick={() => toggleSort('qty')} className="py-3 px-4 text-right cursor-pointer hover:bg-navy-800/80 transition-colors">
                 <div className="flex items-center justify-end space-x-1"><span>Sew Qty</span><ArrowUpDown className="w-3 h-3 text-cyan-400/80" /></div>
               </th>
-              <th className="py-3 px-4 text-center">Knitting WIP Status</th>
+              <th onClick={() => toggleSort('knitwip')} className="py-3 px-4 text-center cursor-pointer hover:bg-navy-800/80 transition-colors">
+                <div className="flex items-center justify-center space-x-1"><span>Knitting WIP Status</span><ArrowUpDown className="w-3 h-3 text-cyan-400/80" /></div>
+              </th>
               <th onClick={() => toggleSort('smwip')} className="py-3 px-4 text-center cursor-pointer hover:bg-navy-800/80 transition-colors">
                 <div className="flex items-center justify-center space-x-1"><span>SM WIP (Supermarket)</span><ArrowUpDown className="w-3 h-3 text-cyan-400/80" /></div>
               </th>
@@ -605,7 +612,7 @@ export function ReadinessTable({
                           <span className={`inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg text-xs font-mono font-bold border ${
                             item.knitReady ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40' : 'bg-rose-950/80 text-rose-300 border-rose-500/40'
                           }`}>
-                            <span>{formatNumber(item.qtyNeeded)} / {formatNumber(item.knitQty ?? item.knitDetails?.knitQty ?? item.knitSmWip)}</span>
+                            <span>{formatNumber(item.qtyNeeded)} / {formatNumber((item.knitQty && item.knitQty > 0) ? item.knitQty : (item.knitDetails?.knitQty && item.knitDetails.knitQty > 0) ? item.knitDetails.knitQty : (item.knitSmWip || 0))}</span>
                           </span>
                           <span className="block text-[10px] text-slate-400 mt-0.5">{item.knitReady ? 'Knit Ready' : 'Fabric Shortage'}</span>
                         </div>

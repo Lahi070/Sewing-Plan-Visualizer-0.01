@@ -419,9 +419,15 @@ export function parseKnittingWipWorkbook(workbook: XLSX.WorkBook): {
     const orderQty = getNum(r, [
       'Order Qty', 'Order Qty + Scrap', 'Total Qty', 'OrderQty', 'Order_Qty', 'Order Quantity'
     ]);
-    const knitQty = getNum(r, [
-      'Knit Qty', 'Knitted Qty', 'Knit', 'Actual Knit', 'Total Knit', 'Knit_Qty'
-    ]);
+    const knitQtyAliases = [
+      'Knit Qty', 'Knitted Qty', 'Knitting Qty', 'Knit', 'Actual Knit', 'Total Knit', 'Knit_Qty',
+      'Knitting WIP', 'Knit WIP', 'Knitted WIP', 'Knitting_WIP', 'Knit_WIP',
+      'WIP Qty', 'WIP', 'WIP Total', 'Total Knitted', 'Knitted', 'Knit Prod', 'Production'
+    ];
+    let knitQty = getNum(r, knitQtyAliases);
+    if (knitQty === 0 && orderQty > 0) {
+      knitQty = orderQty;
+    }
     const pkinQty = getNum(r, ['PKIN Qty', 'PKIN', 'Pkin', 'PKIN_Qty']);
     const qcQty = getNum(r, ['QC Qty', 'QC', 'Qc', 'QC_Qty']);
     const shippedQty = getNum(r, ['Shipped Qty', 'Shipped', 'Ship Qty']);
