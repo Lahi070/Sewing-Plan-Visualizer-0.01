@@ -1,8 +1,21 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useMemo } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
-import { X, CheckCircle2, AlertTriangle, XCircle, Clock, HelpCircle, Package, Scissors } from 'lucide-react';
+import {
+  X,
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+  Clock,
+  HelpCircle,
+  Package,
+  Scissors,
+  Calendar,
+  Tag,
+  RotateCcw,
+  Filter,
+} from 'lucide-react';
 import { ModuleSummary } from '@/lib/types';
 import { formatNumber, formatDate, getStatusConfig } from '@/lib/utils';
 
@@ -12,6 +25,62 @@ interface ModuleDetailModalProps {
 }
 
 export function ModuleDetailModal({ moduleSummary, onClose }: ModuleDetailModalProps) {
+  // Filter states for Scheduled Requirements
+  const [selectedStyle, setSelectedStyle] = useState<string>('ALL');
+  const [selectedDate, setSelectedDate] = useState<string>('ALL');
+  const [dateFrom, setDateFrom] = useState<string>('');
+  const [dateTo, setDateTo] = useState<string>('');
+
+  // Extract unique styles in this module
+  const availableStyles = useMemo(() => {
+    if (!moduleSummary?.items) return [];
+    const set = new Set(moduleSummary.items.map((i) => i.style).filter(Boolean));
+    return Array.from(set).sort();
+  }, [moduleSummary]);
+
+  // Extract unique planned dates in this module
+  const availableDates = useMemo(() => {
+    if (!moduleSummary?.items) return [];
+    const set = new Set(moduleSummary.items.map((i) => i.plannedDate).filter(Boolean));
+    return Array.from(set).sort();
+  }, [moduleSummary]);
+
+  // Filtered requirements
+  const filteredItems = useMemo(() => {
+    if (!moduleSummary?.items) return [];
+    return moduleSummary.items.filter((item) => {
+      // 1. Style filter
+      if (selectedStyle !== 'ALL' && item.style !== selectedStyle) {
+        return false;
+      }
+
+      // 2. Exact planned date dropdown filter
+      if (selectedDate !== 'ALL' && item.plannedDate !== selectedDate) {
+        return false;
+      }
+
+      // 3. Date range filter
+      if (dateFrom && item.plannedDate && item.plannedDate < dateFrom) {
+        return false;
+      }
+      if (dateTo && item.plannedDate && item.plannedDate > dateTo) {
+        return false;
+      }
+
+      return true;
+    });
+  }, [moduleSummary, selectedStyle, selectedDate, dateFrom, dateTo]);
+
+  const isFiltered =
+    selectedStyle !== 'ALL' || selectedDate !== 'ALL' || dateFrom !== '' || dateTo !== '';
+
+  const handleResetFilters = () => {
+    setSelectedStyle('ALL');
+    setSelectedDate('ALL');
+    setDateFrom('');
+    setDateTo('');
+  };
+
   if (!moduleSummary) return null;
 
   // 1. Knit Side Data: Pieces Completed vs Needed
@@ -29,12 +98,13 @@ export function ModuleDetailModal({ moduleSummary, onClose }: ModuleDetailModalP
   const trimsTotal = moduleSummary.totalItems || moduleSummary.trimsTotalCount;
   const trimsPending = Math.max(0, trimsTotal - trimsOk);
 
-  const trimsChartData = trimsTotal > 0 ? [
-    { name: 'Trims Ready (OK)', value: trimsOk, color: '#38bdf8' },
-    { name: 'Trims Pending / Missing', value: trimsPending, color: '#1E293B' },
-  ] : [
-    { name: 'No Trims Data', value: 1, color: '#1E293B' },
-  ];
+  const trimsChartData =
+    trimsTotal > 0
+      ? [
+          { name: 'Trims Ready (OK)', value: trimsOk, color: '#38bdf8' },
+          { name: 'Trims Pending / Missing', value: trimsPending, color: '#1E293B' },
+        ]
+      : [{ name: 'No Trims Data', value: 1, color: '#1E293B' }];
 
   const CustomPieTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {
@@ -98,7 +168,10 @@ export function ModuleDetailModal({ moduleSummary, onClose }: ModuleDetailModalP
                   </h4>
                 </div>
                 <span className="text-xs font-mono font-bold text-emerald-400">
-                  {knitTotalNeeded > 0 ? Math.round((knitCompleted / knitTotalNeeded) * 100) : 0}% Complete
+                  {knitTotalNeeded > 0
+                    ? Math.round((knitCompleted / knitTotalNeeded) * 100)
+                    : 0}
+                  % Complete
                 </span>
               </div>
 
@@ -115,7 +188,12 @@ export function ModuleDetailModal({ moduleSummary, onClose }: ModuleDetailModalP
                       dataKey="value"
                     >
                       {knitChartData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} stroke="#060B18" strokeWidth={2} />
+                        <Cell
+                          key={`cell-${index}`}
+                          fill={entry.color}
+                          stroke="#060B18"
+                          strokeWidth={2}
+                        />
                       ))}
                     </Pie>
                     <Tooltip content={<CustomPieTooltip />} />
@@ -133,7 +211,7 @@ export function ModuleDetailModal({ moduleSummary, onClose }: ModuleDetailModalP
               </div>
 
               <div className="w-full mt-2 text-center text-xs font-bold text-emerald-300 bg-emerald-950/80 border border-emerald-500/30 py-1.5 px-3 rounded-lg">
-                Knit Complete: {formatNumber(knitCompleted)} / {formatNumber(knitTotalNeeded)} pcs
+                SM WIP Available: {formatNumber(knitCompleted)} pcs
               </div>
             </div>
 
@@ -164,7 +242,12 @@ export function ModuleDetailModal({ moduleSummary, onClose }: ModuleDetailModalP
                       dataKey="value"
                     >
                       {trimsChartData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} stroke="#060B18" strokeWidth={2} />
+                        <Cell
+                          key={`cell-${index}`}
+                          fill={entry.color}
+                          stroke="#060B18"
+                          strokeWidth={2}
+                        />
                       ))}
                     </Pie>
                     <Tooltip content={<CustomPieTooltip />} />
@@ -172,9 +255,7 @@ export function ModuleDetailModal({ moduleSummary, onClose }: ModuleDetailModalP
                 </ResponsiveContainer>
 
                 <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                  <span className="text-base font-extrabold text-white font-mono">
-                    {trimsOk}
-                  </span>
+                  <span className="text-base font-extrabold text-white font-mono">{trimsOk}</span>
                   <span className="text-[10px] text-slate-400 font-medium">
                     / {trimsTotal} SO_LIs
                   </span>
@@ -187,17 +268,169 @@ export function ModuleDetailModal({ moduleSummary, onClose }: ModuleDetailModalP
             </div>
           </div>
 
-          {/* Module Requirements Table */}
-          <div>
-            <div className="flex items-center justify-between mb-2.5">
-              <h3 className="text-sm font-bold text-white">
-                Scheduled Requirements for Module {moduleSummary.module}
-              </h3>
-              <span className="text-xs text-slate-400 font-mono">
-                {moduleSummary.items.length} items
-              </span>
+          {/* Module Requirements Table & Filters */}
+          <div className="space-y-3">
+            {/* Header with counter and reset */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-white flex items-center space-x-2">
+                  <span>Scheduled Requirements for Module {moduleSummary.module}</span>
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Filter requirements by Style and Planned Date
+                </p>
+              </div>
+
+              <div className="flex items-center space-x-2 self-start sm:self-auto">
+                <span className="text-xs text-slate-300 font-mono bg-navy-950 px-2.5 py-1 rounded-xl border border-navy-700/80">
+                  Showing <span className="font-bold text-cyan-300">{filteredItems.length}</span> of{' '}
+                  {moduleSummary.items.length} items
+                </span>
+
+                {isFiltered && (
+                  <button
+                    onClick={handleResetFilters}
+                    className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-xl text-xs font-bold text-rose-300 bg-rose-950/60 border border-rose-500/40 hover:bg-rose-900/60 transition-colors"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Reset</span>
+                  </button>
+                )}
+              </div>
             </div>
 
+            {/* Filter Controls Row */}
+            <div className="p-3 bg-navy-950/90 rounded-2xl border border-navy-700/80 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+              {/* 1. Style Filter */}
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider flex items-center space-x-1.5">
+                  <Tag className="w-3.5 h-3.5 text-violet-400" />
+                  <span>Style</span>
+                </label>
+                <select
+                  value={selectedStyle}
+                  onChange={(e) => setSelectedStyle(e.target.value)}
+                  className="w-full px-3 py-2 bg-navy-900 border border-navy-700 rounded-xl text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition-all"
+                >
+                  <option value="ALL">All Styles ({availableStyles.length})</option>
+                  {availableStyles.map((style) => (
+                    <option key={style} value={style}>
+                      {style}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* 2. Planned Date Dropdown */}
+              <div className="space-y-1">
+                <label className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider flex items-center space-x-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Planned Date (Exact)</span>
+                </label>
+                <select
+                  value={selectedDate}
+                  onChange={(e) => {
+                    setSelectedDate(e.target.value);
+                    if (e.target.value !== 'ALL') {
+                      setDateFrom('');
+                      setDateTo('');
+                    }
+                  }}
+                  className="w-full px-3 py-2 bg-navy-900 border border-navy-700 rounded-xl text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition-all"
+                >
+                  <option value="ALL">All Planned Dates ({availableDates.length})</option>
+                  {availableDates.map((date) => (
+                    <option key={date} value={date}>
+                      {formatDate(date)} ({date})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* 3. Planned Date Range (From - To) */}
+              <div className="space-y-1 sm:col-span-2 lg:col-span-1">
+                <label className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider flex items-center space-x-1.5">
+                  <Clock className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Or Date Range (From - To)</span>
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="date"
+                    value={dateFrom}
+                    onChange={(e) => {
+                      setDateFrom(e.target.value);
+                      if (e.target.value) setSelectedDate('ALL');
+                    }}
+                    className="w-full px-2.5 py-1.5 bg-navy-900 border border-navy-700 rounded-xl text-slate-100 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-cyan-500 [color-scheme:dark]"
+                    title="From Planned Date"
+                  />
+                  <input
+                    type="date"
+                    value={dateTo}
+                    min={dateFrom || undefined}
+                    onChange={(e) => {
+                      setDateTo(e.target.value);
+                      if (e.target.value) setSelectedDate('ALL');
+                    }}
+                    className="w-full px-2.5 py-1.5 bg-navy-900 border border-navy-700 rounded-xl text-slate-100 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-cyan-500 [color-scheme:dark]"
+                    title="To Planned Date"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Active filters pill badge preview */}
+            {isFiltered && (
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="text-slate-400 text-[10px] uppercase font-bold tracking-wider mr-1">
+                  Active:
+                </span>
+                {selectedStyle !== 'ALL' && (
+                  <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-violet-900/50 border border-violet-500/40 text-violet-200">
+                    <Tag className="w-3 h-3" />
+                    <span>Style: {selectedStyle}</span>
+                    <button
+                      onClick={() => setSelectedStyle('ALL')}
+                      className="ml-1 hover:text-white"
+                    >
+                      ×
+                    </button>
+                  </span>
+                )}
+                {selectedDate !== 'ALL' && (
+                  <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-cyan-900/50 border border-cyan-500/40 text-cyan-200">
+                    <Calendar className="w-3 h-3" />
+                    <span>Date: {formatDate(selectedDate)}</span>
+                    <button
+                      onClick={() => setSelectedDate('ALL')}
+                      className="ml-1 hover:text-white"
+                    >
+                      ×
+                    </button>
+                  </span>
+                )}
+                {dateFrom && (
+                  <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-amber-900/50 border border-amber-500/40 text-amber-200">
+                    <Clock className="w-3 h-3" />
+                    <span>From: {dateFrom}</span>
+                    <button onClick={() => setDateFrom('')} className="ml-1 hover:text-white">
+                      ×
+                    </button>
+                  </span>
+                )}
+                {dateTo && (
+                  <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-amber-900/50 border border-amber-500/40 text-amber-200">
+                    <Clock className="w-3 h-3" />
+                    <span>To: {dateTo}</span>
+                    <button onClick={() => setDateTo('')} className="ml-1 hover:text-white">
+                      ×
+                    </button>
+                  </span>
+                )}
+              </div>
+            )}
+
+            {/* Requirements Table */}
             <div className="rounded-2xl border border-navy-700/80 overflow-hidden shadow-inner">
               <div className="max-h-72 overflow-y-auto">
                 <table className="min-w-full divide-y divide-navy-700/60 text-xs">
@@ -213,58 +446,81 @@ export function ModuleDetailModal({ moduleSummary, onClose }: ModuleDetailModalP
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-navy-700/50 bg-navy-900/50">
-                    {moduleSummary.items.map((item) => {
-                      const cfg = getStatusConfig(item.overallStatus);
-                      return (
-                        <tr key={item.id} className="hover:bg-navy-800/60 transition-colors">
-                          <td className="py-2.5 px-3 font-mono font-bold text-white">
-                            {item.so_li}
-                          </td>
-                          <td className="py-2.5 px-3 text-slate-300">
-                            <div className="font-semibold text-white truncate max-w-[150px]">{item.style || '-'}</div>
-                            <div className="text-[10px] text-slate-400">{item.customer || ''}</div>
-                          </td>
-                          <td className="py-2.5 px-3 text-slate-300 font-medium">
-                            {formatDate(item.plannedDate)}
-                            <span className="text-[10px] block text-slate-400">
-                              {item.diffDays <= 0 ? 'Today/Passed' : `in ${item.diffDays} days`}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-mono font-bold text-white">
-                            {formatNumber(item.qtyNeeded)}
-                          </td>
-                          <td className="py-2.5 px-3 text-center">
-                            {item.knitFound ? (
-                              <span className={`inline-flex items-center px-2 py-0.5 rounded font-mono font-semibold text-[11px] border ${
-                                item.knitReady ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40' : 'bg-rose-950/80 text-rose-300 border-rose-500/40'
-                              }`}>
-                                {formatNumber(item.qtyNeeded)} / {formatNumber(item.knitSmWip)}
+                    {filteredItems.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="py-10 text-center text-slate-400">
+                          <p className="font-semibold text-slate-300">
+                            No matching requirements found
+                          </p>
+                          <p className="text-[11px] text-slate-500 mt-1">
+                            Try changing or resetting your Style and Planned Date filters above.
+                          </p>
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredItems.map((item) => {
+                        const cfg = getStatusConfig(item.overallStatus);
+                        return (
+                          <tr key={item.id} className="hover:bg-navy-800/60 transition-colors">
+                            <td className="py-2.5 px-3 font-mono font-bold text-white">
+                              {item.so_li}
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-300">
+                              <div className="font-semibold text-white truncate max-w-[150px]">
+                                {item.style || '-'}
+                              </div>
+                              <div className="text-[10px] text-slate-400">{item.customer || ''}</div>
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-300 font-medium">
+                              {formatDate(item.plannedDate)}
+                              <span className="text-[10px] block text-slate-400">
+                                {item.diffDays <= 0 ? 'Today/Passed' : `in ${item.diffDays} days`}
                               </span>
-                            ) : (
-                              <span className="text-slate-500 font-mono text-[11px]">No Knit</span>
-                            )}
-                          </td>
-                          <td className="py-2.5 px-3 text-center">
-                            {item.trimsFound ? (
-                              <span className={`inline-flex items-center px-2 py-0.5 rounded font-semibold text-[11px] border ${
-                                item.trimsReady
-                                  ? 'bg-sky-950/80 text-sky-300 border-sky-500/40'
-                                  : 'bg-amber-950/80 text-amber-300 border-amber-500/40'
-                              }`}>
-                                {item.trimsStatus || 'NO'}
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-mono font-bold text-white">
+                              {formatNumber(item.qtyNeeded)}
+                            </td>
+                            <td className="py-2.5 px-3 text-center">
+                              {item.knitFound ? (
+                                <span
+                                  className={`inline-flex items-center px-2 py-0.5 rounded font-mono font-semibold text-[11px] border ${
+                                    item.knitReady
+                                      ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40'
+                                      : 'bg-rose-950/80 text-rose-300 border-rose-500/40'
+                                  }`}
+                                >
+                                  {formatNumber(item.qtyNeeded)} / {formatNumber(item.knitSmWip)}
+                                </span>
+                              ) : (
+                                <span className="text-slate-500 font-mono text-[11px]">No Knit</span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 text-center">
+                              {item.trimsFound ? (
+                                <span
+                                  className={`inline-flex items-center px-2 py-0.5 rounded font-semibold text-[11px] border ${
+                                    item.trimsReady
+                                      ? 'bg-sky-950/80 text-sky-300 border-sky-500/40'
+                                      : 'bg-amber-950/80 text-amber-300 border-amber-500/40'
+                                  }`}
+                                >
+                                  {item.trimsStatus || 'NO'}
+                                </span>
+                              ) : (
+                                <span className="text-slate-500 text-[11px]">No Trims</span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 text-center">
+                              <span
+                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${cfg.badgeClass}`}
+                              >
+                                {cfg.label}
                               </span>
-                            ) : (
-                              <span className="text-slate-500 text-[11px]">No Trims</span>
-                            )}
-                          </td>
-                          <td className="py-2.5 px-3 text-center">
-                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${cfg.badgeClass}`}>
-                              {cfg.label}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
                   </tbody>
                 </table>
               </div>
