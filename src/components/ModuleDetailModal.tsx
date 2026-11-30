@@ -439,8 +439,9 @@ export function ModuleDetailModal({ moduleSummary, onClose }: ModuleDetailModalP
                       <th className="py-2.5 px-3 text-left">SO_LI</th>
                       <th className="py-2.5 px-3 text-left">Style / Product</th>
                       <th className="py-2.5 px-3 text-left">Planned Date</th>
-                      <th className="py-2.5 px-3 text-right">Qty</th>
-                      <th className="py-2.5 px-3 text-center">Knit WIP</th>
+                      <th className="py-2.5 px-3 text-right">Sew Qty</th>
+                      <th className="py-2.5 px-3 text-center">SM WIP (Supermarket)</th>
+                      <th className="py-2.5 px-3 text-center">Knitting Status</th>
                       <th className="py-2.5 px-3 text-center">Trims</th>
                       <th className="py-2.5 px-3 text-center">Overall</th>
                     </tr>
@@ -448,7 +449,7 @@ export function ModuleDetailModal({ moduleSummary, onClose }: ModuleDetailModalP
                   <tbody className="divide-y divide-navy-700/50 bg-navy-900/50">
                     {filteredItems.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="py-10 text-center text-slate-400">
+                        <td colSpan={8} className="py-10 text-center text-slate-400">
                           <p className="font-semibold text-slate-300">
                             No matching requirements found
                           </p>
@@ -477,22 +478,55 @@ export function ModuleDetailModal({ moduleSummary, onClose }: ModuleDetailModalP
                                 {item.diffDays <= 0 ? 'Today/Passed' : `in ${item.diffDays} days`}
                               </span>
                             </td>
-                            <td className="py-2.5 px-3 text-right font-mono font-bold text-white">
-                              {formatNumber(item.qtyNeeded)}
+                            <td className="py-2.5 px-3 text-right font-mono font-bold text-white whitespace-nowrap">
+                              {formatNumber(item.qtyNeeded)} pcs
                             </td>
-                            <td className="py-2.5 px-3 text-center">
+                            <td className="py-2.5 px-3 text-center whitespace-nowrap">
                               {item.knitFound ? (
-                                <span
-                                  className={`inline-flex items-center px-2 py-0.5 rounded font-mono font-semibold text-[11px] border ${
-                                    item.knitReady
-                                      ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40'
-                                      : 'bg-rose-950/80 text-rose-300 border-rose-500/40'
-                                  }`}
-                                >
-                                  {formatNumber(item.qtyNeeded)} / {formatNumber(item.knitSmWip)}
-                                </span>
+                                <div>
+                                  <span
+                                    className={`inline-flex items-center px-2.5 py-0.5 rounded-lg font-mono font-bold text-xs border ${
+                                      item.knitSmWip >= item.qtyNeeded
+                                        ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40'
+                                        : item.knitSmWip > 0
+                                        ? 'bg-amber-950/80 text-amber-300 border-amber-500/40'
+                                        : 'bg-rose-950/80 text-rose-300 border-rose-500/40'
+                                    }`}
+                                  >
+                                    {formatNumber(item.knitSmWip)} pcs
+                                  </span>
+                                  <span className="block text-[10px] text-slate-400 mt-0.5 font-medium">
+                                    {item.knitSmWip >= item.qtyNeeded ? (
+                                      <span className="text-emerald-400">✓ In Supermarket</span>
+                                    ) : item.knitSmWip > 0 ? (
+                                      <span className="text-amber-400">Short by {formatNumber(item.qtyNeeded - item.knitSmWip)}</span>
+                                    ) : (
+                                      <span className="text-rose-400">0 WIP Available</span>
+                                    )}
+                                  </span>
+                                </div>
                               ) : (
-                                <span className="text-slate-500 font-mono text-[11px]">No Knit</span>
+                                <span className="text-slate-500 font-mono text-[11px]">No Knit WIP</span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                              {item.knitFound ? (
+                                <div>
+                                  <span
+                                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                      item.knitReady
+                                        ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40'
+                                        : 'bg-rose-950/80 text-rose-300 border-rose-500/40'
+                                    }`}
+                                  >
+                                    {item.knitReady ? 'Knit Ready' : 'Fabric Shortage'}
+                                  </span>
+                                  <span className="block text-[9px] text-slate-400 mt-0.5 font-mono">
+                                    Sew: {formatNumber(item.qtyNeeded)} / WIP: {formatNumber(item.knitSmWip)}
+                                  </span>
+                                </div>
+                              ) : (
+                                <span className="text-slate-500 text-[11px]">Not in Knit WIP</span>
                               )}
                             </td>
                             <td className="py-2.5 px-3 text-center">

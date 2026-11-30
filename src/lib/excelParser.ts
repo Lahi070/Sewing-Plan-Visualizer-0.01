@@ -85,7 +85,8 @@ export function extractRowSoLi(row: Record<string, any>): string {
   ];
   const liKeys = [
     'Line Item', 'Line item', 'line item', 'Line Item No', 'Line Item #',
-    'LI', 'li', 'LI No', 'LI#', 'Item', 'Item No', 'Item#', 'Line'
+    'LI', 'li', 'LI No', 'LI#', 'Item', 'Item No', 'Item#', 'Line',
+    'Sales order item', 'Sales Order Item', 'sales order item', 'SalesOrderItem', 'SO Item', 'SO_Item'
   ];
 
   let foundSo = '';
@@ -344,7 +345,19 @@ export function parseKnittingWipWorkbook(workbook: XLSX.WorkBook): {
   sheetUsed: string;
   totalRawRows: number;
 } {
-  const sheetName = workbook.SheetNames[0] || 'Sheet1';
+  // Test all sheets and pick the one with the most rows
+  let sheetName = workbook.SheetNames[0] || 'Sheet1';
+  let maxRows = 0;
+  for (const s of workbook.SheetNames) {
+    const ws = workbook.Sheets[s];
+    if (!ws) continue;
+    const testRows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+    if (testRows.length > maxRows) {
+      maxRows = testRows.length;
+      sheetName = s;
+    }
+  }
+
   const worksheet = workbook.Sheets[sheetName];
   if (!worksheet) {
     throw new Error(`Could not find sheet in Knitting WIP file.`);
@@ -352,6 +365,29 @@ export function parseKnittingWipWorkbook(workbook: XLSX.WorkBook): {
 
   const rawRows: any[] = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
   const map = new Map<string, KnittingPlanRow>();
+
+  // Helper to extract numeric values using multiple aliases & case/whitespace normalization
+  const getNum = (r: Record<string, any>, aliases: string[]): number => {
+    for (const a of aliases) {
+      if (r[a] !== undefined && r[a] !== null && String(r[a]).trim() !== '') {
+        const num = Number(String(r[a]).replace(/,/g, '').trim());
+        if (!isNaN(num)) return num;
+      }
+    }
+    const rKeys = Object.keys(r);
+    for (const a of aliases) {
+      const cleanA = a.toLowerCase().replace(/[\s_\-\/()]/g, '');
+      for (const k of rKeys) {
+        if (k.toLowerCase().replace(/[\s_\-\/()]/g, '') === cleanA) {
+          if (r[k] !== undefined && r[k] !== null && String(r[k]).trim() !== '') {
+            const num = Number(String(r[k]).replace(/,/g, '').trim());
+            if (!isNaN(num)) return num;
+          }
+        }
+      }
+    }
+    return 0;
+  };
 
   for (const r of rawRows) {
     const so_li = extractRowSoLi(r);
@@ -361,12 +397,21 @@ export function parseKnittingWipWorkbook(workbook: XLSX.WorkBook): {
     const cleanSo = parts[0] || so_li;
     const cleanLi = parts[1] || '';
 
-    const smWip = Number(r['SM WIP'] ?? r['SM_WIP'] ?? r['SMWIP'] ?? r['WIP Qty'] ?? r['WIP'] ?? 0) || 0;
-    const orderQty = Number(r['Order Qty'] ?? r['Order Qty + Scrap'] ?? r['Total Qty'] ?? 0) || 0;
-    const knitQty = Number(r['Knit Qty'] ?? r['Knitted Qty'] ?? r['Knit'] ?? r['Actual Knit'] ?? 0) || 0;
-    const pkinQty = Number(r['PKIN Qty'] ?? r['PKIN'] ?? 0) || 0;
-    const qcQty = Number(r['QC Qty'] ?? r['QC'] ?? 0) || 0;
-    const shippedQty = Number(r['Shipped Qty'] ?? r['Shipped'] ?? 0) || 0;
+    const smWip = getNum(r, [
+      'SM WIP', 'SM_WIP', 'SMWIP', 'SM-WIP', 'Supermarket WIP', 'Supermarket_WIP',
+      'Super Market WIP', 'SupermarketWIP', 'Supermarket', 'Super Market',
+      'SM WIP (Pcs)', 'SM WIP (PCS)', 'SM WIP Qty', 'SM_WIP_QTY', 'SM', 'SM Qty',
+      'WIP Qty', 'WIP', 'Knitting WIP', 'Knit WIP', 'WIP Total'
+    ]);
+    const orderQty = getNum(r, [
+      'Order Qty', 'Order Qty + Scrap', 'Total Qty', 'OrderQty', 'Order_Qty', 'Order Quantity'
+    ]);
+    const knitQty = getNum(r, [
+      'Knit Qty', 'Knitted Qty', 'Knit', 'Actual Knit', 'Total Knit', 'Knit_Qty'
+    ]);
+    const pkinQty = getNum(r, ['PKIN Qty', 'PKIN', 'Pkin', 'PKIN_Qty']);
+    const qcQty = getNum(r, ['QC Qty', 'QC', 'Qc', 'QC_Qty']);
+    const shippedQty = getNum(r, ['Shipped Qty', 'Shipped', 'Ship Qty']);
 
     if (!map.has(so_li)) {
       map.set(so_li, {

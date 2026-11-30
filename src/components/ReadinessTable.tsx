@@ -32,7 +32,7 @@ interface ReadinessTableProps {
   onRequestTrims?: (item?: MatchedReadinessItem) => void;
 }
 
-type SortField = 'date' | 'module' | 'status' | 'qty' | 'soli';
+type SortField = 'date' | 'module' | 'status' | 'qty' | 'soli' | 'smwip';
 type SortOrder = 'asc' | 'desc';
 
 export function ReadinessTable({
@@ -161,6 +161,8 @@ export function ReadinessTable({
         comparison = dateA - dateB;
       } else if (sortField === 'qty') {
         comparison = a.qtyNeeded - b.qtyNeeded;
+      } else if (sortField === 'smwip') {
+        comparison = a.knitSmWip - b.knitSmWip;
       } else if (sortField === 'module') {
         comparison = a.module.localeCompare(b.module, undefined, { numeric: true });
       } else if (sortField === 'soli') {
@@ -209,13 +211,13 @@ export function ReadinessTable({
   const exportToCSV = () => {
     const headers = [
       'Module', 'SO_LI', 'Customer', 'Style', 'Product Type', 'CW',
-      'Planned Date', 'Days to Sew', 'Planned Qty', 'Knitting SM WIP',
+      'Planned Date', 'Days to Sew', 'Planned Qty', 'SM WIP (Supermarket)', 'Knitting SM WIP',
       'Knitting Ready', 'Trims Status', 'Trims PED', 'Trims Ready',
       'Overall Status', 'Status Reason',
     ];
     const rows = sortedItems.map((item) => [
       item.module, item.so_li, item.customer, item.style, item.productType, item.cw,
-      item.plannedDate || '', item.diffDays, item.qtyNeeded, item.knitSmWip,
+      item.plannedDate || '', item.diffDays, item.qtyNeeded, item.knitSmWip, item.knitSmWip,
       item.knitReady ? 'YES' : 'NO', item.trimsStatus, item.trimsPed || '',
       item.trimsReady ? 'YES' : 'NO', item.overallStatus,
       `"${(item.statusReason || '').replace(/"/g, '""')}"`,
@@ -529,6 +531,9 @@ export function ReadinessTable({
               <th onClick={() => toggleSort('qty')} className="py-3 px-4 text-right cursor-pointer hover:bg-navy-800/80 transition-colors">
                 <div className="flex items-center justify-end space-x-1"><span>Sew Qty</span><ArrowUpDown className="w-3 h-3 text-cyan-400/80" /></div>
               </th>
+              <th onClick={() => toggleSort('smwip')} className="py-3 px-4 text-center cursor-pointer hover:bg-navy-800/80 transition-colors">
+                <div className="flex items-center justify-center space-x-1"><span>SM WIP (Supermarket)</span><ArrowUpDown className="w-3 h-3 text-cyan-400/80" /></div>
+              </th>
               <th className="py-3 px-4 text-center">Knitting WIP Status</th>
               <th className="py-3 px-4 text-center">Trims (RMW) Status</th>
               <th onClick={() => toggleSort('status')} className="py-3 px-4 text-center cursor-pointer hover:bg-navy-800/80 transition-colors">
@@ -540,7 +545,7 @@ export function ReadinessTable({
           <tbody className="divide-y divide-navy-700/50 bg-navy-900/40">
             {paginatedItems.length === 0 ? (
               <tr>
-                <td colSpan={9} className="py-12 text-center text-slate-500">
+                <td colSpan={10} className="py-12 text-center text-slate-500">
                   No matching sewing requirements found for the selected filters.
                 </td>
               </tr>
@@ -593,16 +598,46 @@ export function ReadinessTable({
                       {formatNumber(item.qtyNeeded)} pcs
                     </td>
 
-                    {/* Knit WIP */}
+                    {/* SM WIP (Supermarket) - NEW COLUMN */}
                     <td className="py-3.5 px-4 text-center whitespace-nowrap">
                       {item.knitFound ? (
                         <div>
                           <span className={`inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg text-xs font-mono font-bold border ${
+                            item.knitSmWip >= item.qtyNeeded
+                              ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40 shadow-xs'
+                              : item.knitSmWip > 0
+                              ? 'bg-amber-950/80 text-amber-300 border-amber-500/40 shadow-xs'
+                              : 'bg-rose-950/80 text-rose-300 border-rose-500/40 shadow-xs'
+                          }`}>
+                            <span>{formatNumber(item.knitSmWip)} pcs</span>
+                          </span>
+                          <span className="block text-[10px] text-slate-400 mt-0.5 font-medium">
+                            {item.knitSmWip >= item.qtyNeeded ? (
+                              <span className="text-emerald-400">✓ In Supermarket</span>
+                            ) : item.knitSmWip > 0 ? (
+                              <span className="text-amber-400">Short by {formatNumber(item.qtyNeeded - item.knitSmWip)}</span>
+                            ) : (
+                              <span className="text-rose-400">0 WIP Available</span>
+                            )}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-slate-900 text-slate-500 border border-slate-800">No SM WIP</span>
+                      )}
+                    </td>
+
+                    {/* Knit WIP Status */}
+                    <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                      {item.knitFound ? (
+                        <div>
+                          <span className={`inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg text-xs font-bold border ${
                             item.knitReady ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40' : 'bg-rose-950/80 text-rose-300 border-rose-500/40'
                           }`}>
-                            <span>{formatNumber(item.qtyNeeded)} / {formatNumber(item.knitSmWip)}</span>
+                            <span>{item.knitReady ? 'Knit Ready' : 'Fabric Shortage'}</span>
                           </span>
-                          <span className="block text-[10px] text-slate-400 mt-0.5">{item.knitReady ? 'Knit Ready' : 'Fabric Shortage'}</span>
+                          <span className="block text-[10px] text-slate-400 mt-0.5 font-mono">
+                            Sew: {formatNumber(item.qtyNeeded)} / WIP: {formatNumber(item.knitSmWip)}
+                          </span>
                         </div>
                       ) : (
                         <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-slate-900 text-slate-500 border border-slate-800">Not in Knit WIP</span>

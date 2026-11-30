@@ -69,6 +69,15 @@ export function evaluateReadiness(
   // ──── 1. KNITTING LOOKUP ────
   const knitMap = new Map<string, KnittingPlanRow>();
   const soKnitMap = new Map<string, KnittingPlanRow>();
+  const soAggKnitMap = new Map<string, {
+    smWipTotal: number;
+    orderQtyTotal: number;
+    knitQtyTotal: number;
+    pkinQtyTotal: number;
+    qcQtyTotal: number;
+    sizeCount: number;
+    row: KnittingPlanRow;
+  }>();
 
   for (const k of safeKnitting) {
     const norm = normalizeSoLi(k.so_li, k.salesOrder, k.lineItem);
@@ -87,6 +96,30 @@ export function evaluateReadiness(
     }
     if (k.salesOrder && !soKnitMap.has(k.salesOrder.trim())) {
       soKnitMap.set(k.salesOrder.trim(), k);
+    }
+
+    // Aggregate by Sales Order for reliable fallback
+    const soClean = (k.salesOrder || k.so_li?.split('/')[0] || '').trim().replace(/^0+/, '');
+    if (soClean) {
+      const existing = soAggKnitMap.get(soClean);
+      if (!existing) {
+        soAggKnitMap.set(soClean, {
+          smWipTotal: Number(k.smWipTotal) || 0,
+          orderQtyTotal: Number(k.orderQtyTotal) || 0,
+          knitQtyTotal: Number(k.knitQtyTotal) || 0,
+          pkinQtyTotal: Number(k.pkinQtyTotal) || 0,
+          qcQtyTotal: Number(k.qcQtyTotal) || 0,
+          sizeCount: k.sizeCount || 1,
+          row: k,
+        });
+      } else {
+        existing.smWipTotal += Number(k.smWipTotal) || 0;
+        existing.orderQtyTotal += Number(k.orderQtyTotal) || 0;
+        existing.knitQtyTotal += Number(k.knitQtyTotal) || 0;
+        existing.pkinQtyTotal += Number(k.pkinQtyTotal) || 0;
+        existing.qcQtyTotal += Number(k.qcQtyTotal) || 0;
+        existing.sizeCount += (k.sizeCount || 1);
+      }
     }
   }
 
@@ -162,38 +195,45 @@ export function evaluateReadiness(
     const soOnly = normKey ? normKey.split('/')[0] : (sew.so_li ? sew.so_li.split('/')[0] : '');
 
     // ── Knitting Lookup (multi-strategy) ──
+    const soClean = soOnly ? soOnly.trim().replace(/^0+/, '') : '';
     let knit = knitMap.get(normKey)
             || knitMap.get(sew.so_li?.trim() || '')
             || knitMap.get(sew.so_li?.replace(/\s+/g, '') || '')
+            || (soClean ? soKnitMap.get(soClean) : undefined)
             || (soOnly ? soKnitMap.get(soOnly) : undefined);
+
+    const soAgg = soClean ? soAggKnitMap.get(soClean) : (soOnly ? soAggKnitMap.get(soOnly) : undefined);
 
     // ── Trims Lookup (multi-strategy with SO fallback) ──
     let trims = trimsMap.get(normKey)
              || trimsMap.get(sew.so_li?.trim() || '')
              || trimsMap.get(sew.so_li?.replace(/\s+/g, '') || '')
+             || (soClean ? soTrimsMap.get(soClean) : undefined)
              || (soOnly ? soTrimsMap.get(soOnly) : undefined);
 
     // ── DIAGNOSTIC tracking ──
     const _mod = sew.module || 'UNKNOWN';
     if (!_debugModKnit[_mod]) _debugModKnit[_mod] = { matched: 0, total: 0, missed: [] };
     _debugModKnit[_mod].total++;
-    if (knit) _debugModKnit[_mod].matched++;
+    if (knit || soAgg) _debugModKnit[_mod].matched++;
     else if (_debugModKnit[_mod].missed.length < 3) _debugModKnit[_mod].missed.push(sew.so_li || 'empty');
 
     if (!_debugModTrims[_mod]) _debugModTrims[_mod] = { ok: 0, total: 0, missed: [] };
     _debugModTrims[_mod].total++;
 
     // ── 1. Evaluate Knitting Side ──
-    const knitFound = Boolean(knit);
-    const knitSmWip = knit
-      ? Math.max(
-          Number(knit.smWipTotal) || 0,
-          Number(knit.knitQtyTotal) || 0,
-          Number(knit.orderQtyTotal) || 0,
-          Number(knit.pkinQtyTotal) || 0,
-          Number(knit.qcQtyTotal) || 0
-        )
-      : 0;
+    const knitFound = Boolean(knit || soAgg);
+    let knitSmWip = 0;
+    if (knit && (Number(knit.smWipTotal) > 0 || Number(knit.knitQtyTotal) > 0)) {
+      knitSmWip = Number(knit.smWipTotal) > 0 ? Number(knit.smWipTotal) : Number(knit.knitQtyTotal);
+    } else if (soAgg && (soAgg.smWipTotal > 0 || soAgg.knitQtyTotal > 0)) {
+      knitSmWip = soAgg.smWipTotal > 0 ? soAgg.smWipTotal : soAgg.knitQtyTotal;
+    } else if (knit) {
+      knitSmWip = Number(knit.smWipTotal) || 0;
+    } else if (soAgg) {
+      knitSmWip = soAgg.smWipTotal || 0;
+    }
+
     const knitReady = knitFound && knitSmWip >= sew.qty;
 
     // ── 2. Evaluate Trims Side ──
