@@ -224,14 +224,11 @@ export function evaluateReadiness(
     // ── 1. Evaluate Knitting Side ──
     const knitFound = Boolean(knit || soAgg);
     let knitSmWip = 0;
-    if (knit && (Number(knit.smWipTotal) > 0 || Number(knit.knitQtyTotal) > 0)) {
-      knitSmWip = Number(knit.smWipTotal) > 0 ? Number(knit.smWipTotal) : Number(knit.knitQtyTotal);
-    } else if (soAgg && (soAgg.smWipTotal > 0 || soAgg.knitQtyTotal > 0)) {
-      knitSmWip = soAgg.smWipTotal > 0 ? soAgg.smWipTotal : soAgg.knitQtyTotal;
-    } else if (knit) {
+    if (knit) {
+      // True Supermarket WIP from knitting sheet (even if 0)
       knitSmWip = Number(knit.smWipTotal) || 0;
     } else if (soAgg) {
-      knitSmWip = soAgg.smWipTotal || 0;
+      knitSmWip = Number(soAgg.smWipTotal) || 0;
     }
 
     const knitReady = knitFound && knitSmWip >= sew.qty;

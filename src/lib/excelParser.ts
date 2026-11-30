@@ -370,7 +370,9 @@ export function parseKnittingWipWorkbook(workbook: XLSX.WorkBook): {
   const getNum = (r: Record<string, any>, aliases: string[]): number => {
     for (const a of aliases) {
       if (r[a] !== undefined && r[a] !== null && String(r[a]).trim() !== '') {
-        const num = Number(String(r[a]).replace(/,/g, '').trim());
+        const str = String(r[a]).replace(/,/g, '').trim();
+        if (str === '-' || str === 'N/A' || str === 'nil' || str === 'None') return 0;
+        const num = Number(str);
         if (!isNaN(num)) return num;
       }
     }
@@ -380,7 +382,9 @@ export function parseKnittingWipWorkbook(workbook: XLSX.WorkBook): {
       for (const k of rKeys) {
         if (k.toLowerCase().replace(/[\s_\-\/()]/g, '') === cleanA) {
           if (r[k] !== undefined && r[k] !== null && String(r[k]).trim() !== '') {
-            const num = Number(String(r[k]).replace(/,/g, '').trim());
+            const str = String(r[k]).replace(/,/g, '').trim();
+            if (str === '-' || str === 'N/A' || str === 'nil' || str === 'None') return 0;
+            const num = Number(str);
             if (!isNaN(num)) return num;
           }
         }
@@ -397,12 +401,21 @@ export function parseKnittingWipWorkbook(workbook: XLSX.WorkBook): {
     const cleanSo = parts[0] || so_li;
     const cleanLi = parts[1] || '';
 
-    const smWip = getNum(r, [
+    const smWipAliases = [
       'SM WIP', 'SM_WIP', 'SMWIP', 'SM-WIP', 'Supermarket WIP', 'Supermarket_WIP',
       'Super Market WIP', 'SupermarketWIP', 'Supermarket', 'Super Market',
-      'SM WIP (Pcs)', 'SM WIP (PCS)', 'SM WIP Qty', 'SM_WIP_QTY', 'SM', 'SM Qty',
-      'WIP Qty', 'WIP', 'Knitting WIP', 'Knit WIP', 'WIP Total'
-    ]);
+      'SM WIP (Pcs)', 'SM WIP (PCS)', 'SM WIP Qty', 'SM_WIP_QTY', 'SM', 'SM Qty'
+    ];
+    let smWip = getNum(r, smWipAliases);
+    if (smWip === 0) {
+      const hasSmHeader = Object.keys(r).some(k => {
+        const clean = k.toLowerCase().replace(/[\s_\-\/()]/g, '');
+        return clean.includes('smwip') || clean.includes('supermarket');
+      });
+      if (!hasSmHeader) {
+        smWip = getNum(r, ['WIP Qty', 'WIP', 'Knitting WIP', 'Knit WIP', 'WIP Total']);
+      }
+    }
     const orderQty = getNum(r, [
       'Order Qty', 'Order Qty + Scrap', 'Total Qty', 'OrderQty', 'Order_Qty', 'Order Quantity'
     ]);
