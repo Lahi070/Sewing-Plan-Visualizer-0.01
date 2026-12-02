@@ -432,17 +432,25 @@ export function parseKnittingWipWorkbook(workbook: XLSX.WorkBook): {
       'Knitting WIP', 'Knit WIP', 'Knitted WIP', 'Knitting_WIP', 'Knit_WIP',
       'WIP Qty', 'WIP', 'WIP Total', 'Total Knitted', 'Knitted', 'Knit Prod', 'Production'
     ];
-    let knitQty = getNum(r, knitQtyAliases);
-    if (knitQty === 0 && orderQty > 0) {
-      knitQty = orderQty;
-    }
+    const knitQty = getNum(r, knitQtyAliases);
     const balToQcAliases = [
       'Bal to QC', 'Bal To QC', 'BAL TO QC', 'Bal to qc', 'Balance to QC', 'Balance To QC',
       'Bal_to_QC', 'Bal_To_QC', 'BalToQC', 'Bal to QC Qty', 'Balance to QC Qty',
       'Bal to QC (Pcs)', 'Bal to QC (PCS)', 'Bal to QC pcs', 'Bal QC', 'Balance QC',
       'Bal. to QC', 'Bal to Q.C', 'Bal to Q.C.', 'QC Bal', 'QC Balance'
     ];
-    const balToQc = getNum(r, balToQcAliases);
+    let balToQc = getNum(r, balToQcAliases);
+    if (balToQc === 0 && hasBalToQcHeader) {
+      const balKey = Object.keys(r).find(k => {
+        const clean = k.toLowerCase().replace(/[\s_\-\/().]/g, '');
+        return clean.includes('baltoqc') || clean.includes('balancetoqc') || clean.includes('balqc');
+      });
+      if (balKey && r[balKey] !== undefined && r[balKey] !== null && String(r[balKey]).trim() !== '') {
+        const str = String(r[balKey]).replace(/,/g, '').trim();
+        const num = Number(str);
+        if (!isNaN(num)) balToQc = num;
+      }
+    }
     const pkinQty = getNum(r, ['PKIN Qty', 'PKIN', 'Pkin', 'PKIN_Qty']);
     const qcQty = getNum(r, ['QC Qty', 'QC', 'Qc', 'QC_Qty']);
     const shippedQty = getNum(r, ['Shipped Qty', 'Shipped', 'Ship Qty']);

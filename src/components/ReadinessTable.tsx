@@ -614,12 +614,7 @@ export function ReadinessTable({
                           }`}>
                             <span>{formatNumber(item.qtyNeeded)} / {formatNumber((item.knitQty && item.knitQty > 0) ? item.knitQty : (item.knitDetails?.knitQty && item.knitDetails.knitQty > 0) ? item.knitDetails.knitQty : (item.knitSmWip || 0))}</span>
                           </span>
-                          <span className="block text-[10px] text-slate-400 mt-0.5">
-                            {item.knitReady ? 'Knit Ready' : 'Fabric Shortage'}
-                            {item.knitBalToQc !== undefined && item.knitBalToQc > 0 && (
-                              <span className="text-cyan-400/90 ml-1.5 font-medium">• Bal QC: {formatNumber(item.knitBalToQc)}</span>
-                            )}
-                          </span>
+                          <span className="block text-[10px] text-slate-400 mt-0.5">{item.knitReady ? 'Knit Ready' : 'Fabric Shortage'}</span>
                         </div>
                       ) : (
                         <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-slate-900 text-slate-500 border border-slate-800">Not in Knit WIP</span>

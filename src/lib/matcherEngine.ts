@@ -66,9 +66,6 @@ export function evaluateReadiness(
   // DIAGNOSTIC
   console.log('[MatcherEngine] Input → Sewing:', safeSewing.length, 'Knitting:', safeKnitting.length, 'Trims:', safeTrims.length);
 
-  // Check if safeKnitting has Bal to QC data
-  const hasBalToQcData = safeKnitting.some(k => k.balToQcTotal !== undefined && k.balToQcTotal !== null);
-
   // ──── 1. KNITTING LOOKUP ────
   const knitMap = new Map<string, KnittingPlanRow>();
   const soKnitMap = new Map<string, KnittingPlanRow>();
@@ -77,6 +74,7 @@ export function evaluateReadiness(
     orderQtyTotal: number;
     knitQtyTotal: number;
     balToQcTotal: number;
+    hasExplicitBalToQc: boolean;
     pkinQtyTotal: number;
     qcQtyTotal: number;
     sizeCount: number;
@@ -105,6 +103,7 @@ export function evaluateReadiness(
     // Aggregate by Sales Order for reliable fallback
     const soClean = (k.salesOrder || k.so_li?.split('/')[0] || '').trim().replace(/^0+/, '');
     if (soClean) {
+      const hasBal = k.balToQcTotal !== undefined && k.balToQcTotal !== null;
       const existing = soAggKnitMap.get(soClean);
       if (!existing) {
         soAggKnitMap.set(soClean, {
@@ -112,6 +111,7 @@ export function evaluateReadiness(
           orderQtyTotal: Number(k.orderQtyTotal) || 0,
           knitQtyTotal: Number(k.knitQtyTotal) || 0,
           balToQcTotal: Number(k.balToQcTotal) || 0,
+          hasExplicitBalToQc: hasBal,
           pkinQtyTotal: Number(k.pkinQtyTotal) || 0,
           qcQtyTotal: Number(k.qcQtyTotal) || 0,
           sizeCount: k.sizeCount || 1,
@@ -122,6 +122,7 @@ export function evaluateReadiness(
         existing.orderQtyTotal += Number(k.orderQtyTotal) || 0;
         existing.knitQtyTotal += Number(k.knitQtyTotal) || 0;
         existing.balToQcTotal += Number(k.balToQcTotal) || 0;
+        existing.hasExplicitBalToQc = existing.hasExplicitBalToQc || hasBal;
         existing.pkinQtyTotal += Number(k.pkinQtyTotal) || 0;
         existing.qcQtyTotal += Number(k.qcQtyTotal) || 0;
         existing.sizeCount += (k.sizeCount || 1);
@@ -232,21 +233,29 @@ export function evaluateReadiness(
     let knitSmWip = 0;
     let knitQty = 0;
     let knitBalToQc = 0;
+    let rawOrderQty = 0;
+    let rawKnitQty = 0;
+    let rawPkinQty = 0;
+    let rawQcQty = 0;
 
-    if (knit) {
-      knitSmWip = Number(knit.smWipTotal) || 0;
-      knitQty = Number(knit.knitQtyTotal) || Number(knit.orderQtyTotal) || 0;
+    const knitSource = knit || soAgg;
+    if (knitSource) {
+      knitSmWip = Number(knitSource.smWipTotal) || 0;
+      rawOrderQty = Number(knitSource.orderQtyTotal) || 0;
+      rawKnitQty = Number(knitSource.knitQtyTotal) || 0;
+      rawPkinQty = Number(knitSource.pkinQtyTotal) || 0;
+      rawQcQty = Number(knitSource.qcQtyTotal) || 0;
+
+      knitQty = rawKnitQty || rawOrderQty || 0;
       if (knitQty === 0 && knitSmWip > 0) {
         knitQty = knitSmWip;
       }
-      knitBalToQc = Number(knit.balToQcTotal) || 0;
-    } else if (soAgg) {
-      knitSmWip = Number(soAgg.smWipTotal) || 0;
-      knitQty = Number(soAgg.knitQtyTotal) || Number(soAgg.orderQtyTotal) || 0;
-      if (knitQty === 0 && knitSmWip > 0) {
-        knitQty = knitSmWip;
-      }
-      knitBalToQc = Number(soAgg.balToQcTotal) || 0;
+
+      const hasExplicitBal = knit
+        ? (knit.balToQcTotal !== undefined && knit.balToQcTotal !== null)
+        : Boolean(soAgg?.hasExplicitBalToQc);
+      const derivedBalToQc = Math.max(0, Math.max(rawOrderQty, rawKnitQty, rawPkinQty) - rawQcQty);
+      knitBalToQc = hasExplicitBal ? (Number(knitSource.balToQcTotal) || 0) : derivedBalToQc;
     }
 
     // Knitting readiness is based on knitted quantity (or SM WIP if available)
@@ -295,15 +304,10 @@ export function evaluateReadiness(
     }
 
     // ── Exclusion Check for Completed Sales Orders (Bal to QC == 0 & SM WIP == 0) ──
-    // If Knitting WIP sheet contains "Bal to QC" data, filter out sales orders where
-    // Bal to QC <= 0 AND SM WIP <= 0 (since sewing has already taken all fabric in the past),
-    // UNLESS the sales order has trims required/present in the Trims sheet:
-    // ("Bal to QC kiyl part ekk thiye Knitting WIP sheet eke eka 0 wena sales oders ain krl
-    //   value ekk thiyena ewa pamanak show karanna nathnum data pramanaya wadi!
-    //   mokada knit wela Knitting Wip count eke agayak thibunath ewa wadak na SM Wip eka 0 wennama sewing eken aran gihin num!
-    //   namuth moketa hari adalawa plan wela thiyena deka trims pawathi num ema sales oder eka oni.")
-    const hasTrimsRecord = Boolean(trims || hasDateSpecificStatus);
-    if (hasBalToQcData && knitFound && knitBalToQc <= 0 && knitSmWip <= 0 && !hasTrimsRecord) {
+    // Exclude sales orders that have been knitted/QC'd where Balance to QC <= 0 AND SM WIP <= 0
+    // (since fabric has left Supermarket / QC to the sewing lines), from BOTH Home Dashboard and Module Detail Modal.
+    const hasProcessedFabric = rawQcQty > 0 || rawKnitQty > 0 || rawPkinQty > 0;
+    if (knitFound && knitBalToQc <= 0 && knitSmWip <= 0 && hasProcessedFabric) {
       continue;
     }
 

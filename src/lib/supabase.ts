@@ -83,19 +83,30 @@ export async function getActiveDataset(): Promise<AppDataset> {
           sah: Number(r.sah) || 0,
         }));
 
-        const knittingPlan: KnittingPlanRow[] = (knitRes.data || []).map((r: any) => ({
-          id: r.id,
-          so_li: r.so_li,
-          salesOrder: r.sales_order,
-          lineItem: r.line_item,
-          smWipTotal: Number(r.sm_wip_total) || 0,
-          orderQtyTotal: Number(r.order_qty_total) || 0,
-          knitQtyTotal: Number(r.knit_qty_total) || 0,
-          pkinQtyTotal: Number(r.pkin_qty_total) || 0,
-          qcQtyTotal: Number(r.qc_qty_total) || 0,
-          shippedQtyTotal: Number(r.shipped_qty_total) || 0,
-          sizeCount: r.size_count || 1,
-        }));
+        const knittingPlan: KnittingPlanRow[] = (knitRes.data || []).map((r: any) => {
+          const smWipTotal = Number(r.sm_wip_total) || 0;
+          const orderQtyTotal = Number(r.order_qty_total) || 0;
+          const knitQtyTotal = Number(r.knit_qty_total) || 0;
+          const pkinQtyTotal = Number(r.pkin_qty_total) || 0;
+          const qcQtyTotal = Number(r.qc_qty_total) || 0;
+          const hasExplicitBalCol = r.bal_to_qc_total !== undefined && r.bal_to_qc_total !== null;
+          const derivedBalToQc = Math.max(0, Math.max(orderQtyTotal, knitQtyTotal, pkinQtyTotal) - qcQtyTotal);
+
+          return {
+            id: r.id,
+            so_li: r.so_li,
+            salesOrder: r.sales_order,
+            lineItem: r.line_item,
+            smWipTotal,
+            orderQtyTotal,
+            knitQtyTotal,
+            balToQcTotal: hasExplicitBalCol ? (Number(r.bal_to_qc_total) || 0) : derivedBalToQc,
+            pkinQtyTotal,
+            qcQtyTotal,
+            shippedQtyTotal: Number(r.shipped_qty_total) || 0,
+            sizeCount: r.size_count || 1,
+          };
+        });
 
         const trimsPlan: TrimsPlanRow[] = (trimsRes.data || []).map((r: any) => ({
           id: r.id,
