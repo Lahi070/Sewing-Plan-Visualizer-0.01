@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Layers, UploadCloud, RefreshCw, Database, Clock, ShieldCheck, Printer, RotateCcw } from 'lucide-react';
+import { UploadCloud, RefreshCw, Database, Clock, Printer } from 'lucide-react';
 import { isSupabaseConfigured, clearLocalDataset } from '@/lib/supabase';
 import { formatDate } from '@/lib/utils';
 
@@ -54,8 +54,34 @@ export function Navbar({ lastUpdated, onRefresh, isRefreshing }: NavbarProps) {
           {/* Logo & Brand */}
           <div className="flex items-center space-x-3">
             <Link href="/" className="flex items-center space-x-3 group">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-navy-800 border border-blue-400/30 flex items-center justify-center text-white shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform">
-                <Layers className="w-5 h-5 text-cyan-300" />
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center shadow-md shadow-cyan-500/20 group-hover:scale-105 transition-transform">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" className="w-10 h-10">
+                  <defs>
+                    <linearGradient id="navBgGrad" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#0F2347" />
+                      <stop offset="55%" stopColor="#0A1428" />
+                      <stop offset="100%" stopColor="#050914" />
+                    </linearGradient>
+                    <linearGradient id="navLayerTop" x1="14" y1="13" x2="50" y2="30" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#67E8F9" />
+                      <stop offset="100%" stopColor="#06B6D4" />
+                    </linearGradient>
+                    <linearGradient id="navLayerMid" x1="14" y1="26" x2="50" y2="42" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#38BDF8" />
+                      <stop offset="100%" stopColor="#2563EB" />
+                    </linearGradient>
+                    <linearGradient id="navBadgeGreen" x1="38" y1="36" x2="58" y2="56" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#34D399" />
+                      <stop offset="100%" stopColor="#059669" />
+                    </linearGradient>
+                  </defs>
+                  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#navBgGrad)" stroke="#22D3EE" strokeOpacity="0.75" strokeWidth="2.5" />
+                  <path d="M32 12L52 21.5L32 31L12 21.5L32 12Z" fill="url(#navLayerTop)" />
+                  <path d="M12 31L32 40.5L52 31" stroke="url(#navLayerMid)" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M12 41.5L32 51L37.5 48.3" stroke="#1D4ED8" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+                  <circle cx="47" cy="46" r="12" fill="url(#navBadgeGreen)" stroke="#050914" strokeWidth="2.5" />
+                  <path d="M41.8 46.2L45.3 49.7L52.6 42.3" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
               </div>
               <div>
                 <div className="flex items-center space-x-2">

@@ -6,12 +6,26 @@ export const metadata: Metadata = {
   description: "Cross-references Sewing Pre-Work Plan, Knitting WIP, and Trims Readiness to detect at-risk modules 3 days prior to production.",
   keywords: ["garment manufacturing", "sewing readiness", "knitting WIP", "trims warehouse", "operations dashboard"],
   authors: [{ name: "Operations Team" }],
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    shortcut: "/icon.svg",
+    apple: "/icon-192.png",
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Sew Readiness",
+  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
+  themeColor: "#060B18",
 };
 
 export default function RootLayout({
