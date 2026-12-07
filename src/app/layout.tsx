@@ -1,17 +1,20 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 
 export const metadata: Metadata = {
   title: "Sewing Module Readiness Tracker | Operations Floor",
   description: "Cross-references Sewing Pre-Work Plan, Knitting WIP, and Trims Readiness to detect at-risk modules 3 days prior to production.",
   keywords: ["garment manufacturing", "sewing readiness", "knitting WIP", "trims warehouse", "operations dashboard"],
   authors: [{ name: "Operations Team" }],
+  manifest: "/manifest.webmanifest",
   icons: {
     icon: [
-      { url: "/icon.svg", type: "image/svg+xml" },
       { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/icon.svg", type: "image/svg+xml" },
     ],
-    shortcut: "/icon.svg",
+    shortcut: "/icon-192.png",
     apple: "/icon-192.png",
   },
   appleWebApp: {
@@ -44,6 +47,7 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-screen flex flex-col bg-slate-950/5 font-sans">
+        <ServiceWorkerRegister />
         {children}
       </body>
     </html>
