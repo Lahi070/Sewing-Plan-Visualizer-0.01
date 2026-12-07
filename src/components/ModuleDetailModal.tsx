@@ -24,6 +24,19 @@ interface ModuleDetailModalProps {
   onClose: () => void;
 }
 
+function CustomPieTooltip({ active, payload }: any) {
+  if (active && payload && payload.length) {
+    const entry = payload[0];
+    return (
+      <div className="rounded-lg border border-navy-700 bg-navy-900/95 backdrop-blur-md p-2 shadow-xl text-xs text-white">
+        <span className="font-semibold text-slate-300">{entry.name}: </span>
+        <span className="font-mono font-bold text-cyan-300">{formatNumber(entry.value)}</span>
+      </div>
+    );
+  }
+  return null;
+}
+
 export function ModuleDetailModal({ moduleSummary, onClose }: ModuleDetailModalProps) {
   // Filter states for Scheduled Requirements
   const [selectedStyle, setSelectedStyle] = useState<string>('ALL');
@@ -106,19 +119,6 @@ export function ModuleDetailModal({ moduleSummary, onClose }: ModuleDetailModalP
         ]
       : [{ name: 'No Trims Data', value: 1, color: '#1E293B' }];
 
-  const CustomPieTooltip = ({ active, payload }: any) => {
-    if (active && payload && payload.length) {
-      const entry = payload[0];
-      return (
-        <div className="rounded-lg border border-navy-700 bg-navy-900/95 backdrop-blur-md p-2 shadow-xl text-xs text-white">
-          <span className="font-semibold text-slate-300">{entry.name}: </span>
-          <span className="font-mono font-bold text-cyan-300">{formatNumber(entry.value)}</span>
-        </div>
-      );
-    }
-    return null;
-  };
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/80 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-gradient-to-br from-navy-900 to-navy-950 rounded-3xl border border-navy-700/80 max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl shadow-navy-950 overflow-hidden">
@@ -176,7 +176,7 @@ export function ModuleDetailModal({ moduleSummary, onClose }: ModuleDetailModalP
               </div>
 
               <div className="h-44 w-full relative mt-2">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0} debounce={50}>
                   <PieChart>
                     <Pie
                       data={knitChartData}
@@ -230,7 +230,7 @@ export function ModuleDetailModal({ moduleSummary, onClose }: ModuleDetailModalP
               </div>
 
               <div className="h-44 w-full relative mt-2">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0} debounce={50}>
                   <PieChart>
                     <Pie
                       data={trimsChartData}

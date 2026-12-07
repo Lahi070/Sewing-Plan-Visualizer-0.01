@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
 import { OverallMetrics } from '@/lib/types';
 import { formatNumber } from '@/lib/utils';
@@ -17,14 +17,54 @@ const COLORS: Record<string, string> = {
   'No Data': '#64748b',
 };
 
+function StatusPieTooltip({
+  active,
+  payload,
+  totalItems,
+}: {
+  active?: boolean;
+  payload?: any[];
+  totalItems: number;
+}) {
+  if (active && payload && payload.length) {
+    const entry = payload[0];
+    const pct = totalItems > 0 ? Math.round((entry.value / totalItems) * 100) : 0;
+    return (
+      <div className="rounded-xl border border-navy-700 bg-navy-900/95 backdrop-blur-md p-3 shadow-xl text-xs text-slate-100">
+        <div className="flex items-center space-x-2">
+          <span
+            className="w-2.5 h-2.5 rounded-full"
+            style={{ backgroundColor: entry.payload.color }}
+          />
+          <span className="font-bold text-white">{entry.name}</span>
+        </div>
+        <div className="mt-1 text-slate-300">
+          <span className="font-mono font-bold text-cyan-300">{formatNumber(entry.value)}</span> SO_LI requirements ({pct}%)
+        </div>
+      </div>
+    );
+  }
+  return null;
+}
+
 export function StatusPieChart({ metrics }: StatusPieChartProps) {
-  const data = [
-    { name: 'Ready', value: metrics.readyCount, color: COLORS.Ready },
-    { name: 'At Risk', value: metrics.atRiskCount, color: COLORS['At Risk'] },
-    { name: 'Not Ready / Delayed', value: metrics.notReadyCount, color: COLORS['Not Ready / Delayed'] },
-    { name: 'Upcoming', value: metrics.upcomingCount, color: COLORS.Upcoming },
-    { name: 'No Data', value: metrics.noDataCount, color: COLORS['No Data'] },
-  ].filter((item) => item.value > 0);
+  const data = useMemo(
+    () =>
+      [
+        { name: 'Ready', value: metrics.readyCount, color: COLORS.Ready },
+        { name: 'At Risk', value: metrics.atRiskCount, color: COLORS['At Risk'] },
+        { name: 'Not Ready / Delayed', value: metrics.notReadyCount, color: COLORS['Not Ready / Delayed'] },
+        { name: 'Upcoming', value: metrics.upcomingCount, color: COLORS.Upcoming },
+        { name: 'No Data', value: metrics.noDataCount, color: COLORS['No Data'] },
+      ].filter((item) => item.value > 0),
+    [
+      metrics.readyCount,
+      metrics.atRiskCount,
+      metrics.notReadyCount,
+      metrics.upcomingCount,
+      metrics.noDataCount,
+    ]
+  );
 
   if (metrics.totalItems === 0) {
     return (
@@ -33,28 +73,6 @@ export function StatusPieChart({ metrics }: StatusPieChartProps) {
       </div>
     );
   }
-
-  const CustomTooltip = ({ active, payload }: any) => {
-    if (active && payload && payload.length) {
-      const entry = payload[0];
-      const pct = Math.round((entry.value / metrics.totalItems) * 100);
-      return (
-        <div className="rounded-xl border border-navy-700 bg-navy-900/95 backdrop-blur-md p-3 shadow-xl text-xs text-slate-100">
-          <div className="flex items-center space-x-2">
-            <span
-              className="w-2.5 h-2.5 rounded-full"
-              style={{ backgroundColor: entry.payload.color }}
-            />
-            <span className="font-bold text-white">{entry.name}</span>
-          </div>
-          <div className="mt-1 text-slate-300">
-            <span className="font-mono font-bold text-cyan-300">{formatNumber(entry.value)}</span> SO_LI requirements ({pct}%)
-          </div>
-        </div>
-      );
-    }
-    return null;
-  };
 
   return (
     <div className="bg-gradient-to-br from-navy-850 to-navy-900 rounded-3xl border border-navy-700/80 p-5 shadow-lg shadow-navy-950/40 flex flex-col justify-between backdrop-blur-md">
@@ -69,7 +87,7 @@ export function StatusPieChart({ metrics }: StatusPieChartProps) {
       </div>
 
       <div className="h-64 relative mt-2">
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0} debounce={50}>
           <PieChart>
             <Pie
               data={data}
@@ -84,7 +102,7 @@ export function StatusPieChart({ metrics }: StatusPieChartProps) {
                 <Cell key={`cell-${index}`} fill={entry.color} stroke="#0B132B" strokeWidth={2} />
               ))}
             </Pie>
-            <Tooltip content={<CustomTooltip />} />
+            <Tooltip content={(props: any) => <StatusPieTooltip {...props} totalItems={metrics.totalItems} />} />
             <Legend
               verticalAlign="bottom"
               height={36}
