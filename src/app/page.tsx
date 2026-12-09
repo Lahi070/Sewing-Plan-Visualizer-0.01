@@ -253,7 +253,7 @@ export default function DashboardPage() {
             </span>
           </div>
           <span className="text-[11px] text-slate-500">
-            Deployed on Vercel Hobby Free Tier • Backed by Supabase Postgres
+            Sewing Readiness Tracker v0.1
           </span>
         </div>
       </footer>

@@ -579,7 +579,7 @@ export default function AdminUploadPage() {
               </h2>
               <p className="text-xs text-slate-400 mt-1 leading-relaxed max-w-3xl">
                 Upload whenever you have a new version of any file. Excel parsing is performed client-side in your browser,
-                automatically formatting join keys (`SO_LI`), filtering text dash rows, and synchronizing to Supabase so all
+                automatically formatting join keys (`SO_LI`), filtering text dash rows, and synchronizing so all
                 floor personnel see the latest readiness status instantly.
               </p>
             </div>

@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         success: true,
         mode: 'local',
-        message: `Parsed ${rows.length} rows (Running in Local Mode, no Supabase URL set)`,
+        message: `Parsed ${rows.length} rows (Running in Standalone Mode, no database URL set)`,
         rowCount: rows.length,
       });
     }
@@ -147,7 +147,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       mode: 'supabase',
-      message: `Successfully synchronized ${rows.length} rows to Supabase`,
+      message: `Successfully synchronized ${rows.length} rows to database`,
       rowCount: rows.length,
     });
   } catch (error: any) {

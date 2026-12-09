@@ -110,7 +110,7 @@ export function Navbar({ lastUpdated, onRefresh, isRefreshing }: NavbarProps) {
             {/* Sync / Database Badge */}
             <div className="hidden sm:flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-navy-900 border border-navy-700/70 text-slate-300 text-xs font-medium">
               <Database className={`w-3.5 h-3.5 ${isDbOnline ? 'text-emerald-400' : 'text-cyan-400'}`} />
-              <span>{isDbOnline ? 'Supabase Live' : 'Local / Demo Mode'}</span>
+              <span>{isDbOnline ? 'Database Connected' : 'Standalone Mode'}</span>
               <span className={`w-2 h-2 rounded-full ${isDbOnline ? 'bg-emerald-400 animate-ping' : 'bg-cyan-400'}`} />
             </div>
 
